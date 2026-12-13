@@ -97,7 +97,15 @@ export function Reservar({ modeloId, nombre, foto, disponibilidad, onClose, onDo
                 <label className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${promo === '' ? 'border-blue bg-blue/5' : 'border-gray-200'}`}><input type="radio" className="mt-1" checked={promo === ''} onChange={() => setPromo('')} /><span>Sin promoción · {money(ev.estimado ?? 0)}</span></label>
                 {ev.promociones.map(p => <label key={p.id} className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${promo === p.id ? 'border-orange bg-orange/5' : 'border-gray-200'}`}><input type="radio" className="mt-1" checked={promo === p.id} onChange={() => setPromo(p.id)} />
                   <span><b>{p.nombre}</b>{p.condicion_texto ? ` — ${p.condicion_texto}` : ''}<br /><span className="text-gray-600">Con la promo: {p.estimado_con_promo > 0 ? money(p.estimado_con_promo) : 'alquiler gratis'}.{p.requiere_compra ? ' Se confirma en el local con tu comprobante de compra; si no, se cobra la tarifa normal.' : ''} La garantía se cobra igual.</span></span></label>)}</div>}
-              <p className="text-xs text-gray-500">Domingos y feriados no se cobran. Se cobra por período de 24 h desde que retirás. Pagás en el local.</p>
+              <div className="rounded-xl border border-gray-200 p-3 text-sm space-y-1.5">
+                <div className="font-semibold">Cómo se cobra</div>
+                <ul className="list-disc pl-5 space-y-1 text-gray-700">
+                  <li>Se cobra por <b>día completo de 24 h</b>, contado desde que la retirás.</li>
+                  <li><b>Si te pasás del horario de devolución, se cobra otro día entero</b>: pasadas las 24 h se cobran 48, pasadas las 48 se cobran 72, y así sucesivamente. Hay 1 hora de tolerancia.</li>
+                  <li>Domingos y feriados no se cobran.</li>
+                  <li>Pagás en el local al devolverla.</li>
+                </ul>
+              </div>
               {ev.estado === 'condicionada' && <div className="flex gap-2 rounded-xl bg-amber-50 text-amber-900 p-3 text-sm"><AlertCircle size={18} className="shrink-0 mt-0.5" />{ev.aviso}</div>}
               <label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 w-5 h-5" checked={acepta} onChange={e => setAcepta(e.target.checked)} />
                 <span>Acepto las <button type="button" className="text-blue underline" onClick={() => setVerT(v => !v)}>condiciones del alquiler</button>.</span></label>

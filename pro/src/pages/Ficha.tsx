@@ -41,6 +41,7 @@ export function Ficha() {
           <div className="text-xs text-gray-500">{it.codigo}{it.marca ? ` · ${it.marca}` : ''}</div>
           <h1 className="font-display text-2xl font-bold text-blue leading-tight">{it.nombre}</h1>
           <div className="mt-2 font-display font-bold text-3xl text-blue">{it.tarifa_24h != null ? money(it.tarifa_24h) : '—'}<span className="text-sm font-sans font-normal text-gray-500"> cada 24 h · domingos y feriados no se cobran</span></div>
+          <p className="text-xs text-gray-500 mt-1">Si te pasás del horario de devolución se cobra otro día completo (24 h → 48 h → 72 h…).</p>
         </div>
         {promos.map(p => <div key={p.id} className="rounded-xl border border-orange/40 bg-orange/5 p-3 text-sm"><div className="font-semibold text-orange-dark">{p.nombre}</div>
           <div className="text-gray-700">{p.tipo === 'gratis' ? 'Alquiler gratis' : p.tipo === 'pct' ? `${p.valor}% de descuento` : p.tipo === 'fijo' ? `${money(p.valor ?? 0)} de descuento` : `${p.valor} día(s) bonificado(s)`}{p.condicion_texto ? ` ${p.condicion_texto}` : ''}.{p.hasta ? ` Hasta el ${new Date(p.hasta + 'T12:00:00').toLocaleDateString('es-AR')}.` : ''}</div>
