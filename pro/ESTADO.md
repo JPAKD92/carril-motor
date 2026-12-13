@@ -37,7 +37,7 @@ Plataforma de alquiler de herramientas de motor para mecánicos. Portal de clien
 - Términos y condiciones: texto BORRADOR, requiere revisión profesional. Garantía general 50 % del costo es un valor de ejemplo.
 - Cron: `pro_expirar_reservas` se agenda con pg_cron si está disponible; si no, se ejecuta al cotizar/reservar.
 - Capacidad conservadora: cada reserva solapada consume una unidad (puede rechazar casos factibles, nunca sobre-reserva).
-- Subdominio propio (pro.carrilmotor.com.ar): requiere `wrangler login` o CNAME manual en Cloudflare.
+- Subdominio propio: pro.carrilmotor.com.ar activo (CNAME en Cloudflare a cname.vercel-dns.com, sin proxy; asociado al proyecto carril-pro).
 - Datos DEMO en producción: Taller DEMO / DEMO 2, clientes de prueba (`pro/.test-user.txt`, no versionado), modelo K4M-DEMO.
 
 ## Pruebas hechas
