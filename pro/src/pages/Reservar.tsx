@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { X, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Gift } from 'lucide-react'
 import { supabase, money } from '../lib/supabase'
+import { useAuth } from '../Auth'
 
 interface Promo { id: string; nombre: string; tipo: string; valor: number | null; condicion_texto: string | null; requiere_compra: boolean; estimado_con_promo: number }
 interface Ev { promociones?: Promo[]; ok: boolean; estado?: 'confirmada' | 'condicionada'; motivo?: string; aviso?: string; tarifa_24h?: number; periodos?: number; estimado?: number; garantia?: { monto: number; tipo: string }; reserva_id?: string }
@@ -15,10 +17,12 @@ export function Reservar({ modeloId, nombre, onClose, onDone }: { modeloId: stri
   const [ev, setEv] = useState<Ev | null>(null)
   const [acepta, setAcepta] = useState(false); const [promo, setPromo] = useState('')
   const [terminos, setTerminos] = useState(''); const [verT, setVerT] = useState(false)
+  const { cuenta } = useAuth(); const [prog, setProg] = useState<{ completados: number; requeridos: number } | null>(null)
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [hecha, setHecha] = useState<Ev | null>(null)
 
   const dev = () => new Date(new Date(retiro).getTime() + dias * 24 * 3600e3)
   useEffect(() => { supabase.from('pro_terminos').select('texto').eq('vigente', true).order('version', { ascending: false }).limit(1).maybeSingle().then(r => setTerminos((r.data as { texto: string } | null)?.texto ?? '')) }, [])
+  useEffect(() => { supabase.from('pro_mi_progreso').select('completados,requeridos').eq('modelo_id', modeloId).eq('modalidad', 'contador').maybeSingle().then(r => setProg(r.data as never)) }, [modeloId])
   useEffect(() => {
     setEv(null); setAcepta(false); setPromo('')
     if (!retiro) return
@@ -72,8 +76,14 @@ export function Reservar({ modeloId, nombre, onClose, onDone }: { modeloId: stri
                 <div className="flex justify-between p-3"><span className="text-gray-600">Tarifa por 24 h</span><b>{money(ev.tarifa_24h ?? 0)}</b></div>
                 <div className="flex justify-between p-3"><span className="text-gray-600">Períodos a cobrar</span><b>{ev.periodos}</b></div>
                 <div className="flex justify-between p-3"><span className="text-gray-600">Estimado</span><b className="text-blue text-base">{money(ev.estimado ?? 0)}</b></div>
-                <div className="flex justify-between p-3"><span className="text-gray-600">Garantía</span><b>{ev.garantia && ev.garantia.monto > 0 ? money(ev.garantia.monto) : 'Sin garantía'}</b></div>
+                <div className="flex justify-between p-3"><span className="text-gray-600">Garantía</span><b>{ev.garantia && ev.garantia.monto > 0 ? money(ev.garantia.monto) : 'Exenta'}</b></div>
+                {cuenta?.categoria && <div className="flex justify-between p-3"><span className="text-gray-600">Categoría</span><b>{cuenta.categoria}</b></div>}
               </div>
+              {prog && prog.requeridos > 0 && <div className="rounded-xl bg-gray-900 text-white p-3 space-y-1.5">
+                <div className="flex items-center gap-2 font-semibold text-sm"><Gift size={16} className="text-orange" /> Alquilá y equipate</div>
+                <div className="text-xs text-gray-300">Este alquiler computa para tu beneficio si cumple las condiciones del programa.</div>
+                <div className="h-2 bg-white/20 rounded-full overflow-hidden"><div className="h-full bg-orange" style={{ width: Math.min(100, prog.completados * 100 / prog.requeridos) + '%' }} /></div>
+                <div className="text-xs">Actualmente tenés {Math.min(prog.completados, prog.requeridos)} de {prog.requeridos} alquileres completados.</div></div>}
               {ev.promociones && ev.promociones.length > 0 && <div className="space-y-2">
                 <div className="text-sm font-medium">Promociones</div>
                 <label className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${promo === '' ? 'border-blue bg-blue/5' : 'border-gray-200'}`}><input type="radio" className="mt-1" checked={promo === ''} onChange={() => setPromo('')} /><span>Sin promoción · {money(ev.estimado ?? 0)}</span></label>
