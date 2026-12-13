@@ -37,7 +37,7 @@ export function Beneficios() {
             <div className="text-sm text-gray-600">Completá {p.requeridos} alquileres y es tuya{p.importe_adicional > 0 ? ` (con un adicional de ${money(p.importe_adicional)})` : ''}. {p.tipo_entrega === 'nueva' ? 'Te entregamos una unidad nueva.' : 'Se entrega una unidad usada de nuestra flota.'}</div>
             <div className="h-3 bg-gray-100 rounded-full overflow-hidden"><div className="h-full bg-orange" style={{ width: pct + '%' }} /></div>
             <div className="text-sm"><b>{Math.min(p.completados, p.requeridos ?? 0)}</b> de {p.requeridos} alquileres{p.vence ? ` · el más viejo vence el ${new Date(p.vence).toLocaleDateString('es-AR')}` : ''}</div>
-            <div className="text-xs text-gray-500">Cuentan los alquileres devueltos completos, sin faltantes ni saldo pendiente, de al menos {p.duracion_min_periodos} período(s) pagos. Los alquileres totalmente bonificados no suman. Las extensiones no suman alquileres.</div>
+            <div className="text-xs text-gray-500">Cuentan los alquileres devueltos completos, sin faltantes ni saldo pendiente, de al menos {p.duracion_min_periodos} día(s) pagos. Los alquileres gratis no suman. Las extensiones no suman alquileres.</div>
             {p.adquisicion_estado && p.adquisicion_estado !== 'rechazada' ? <div className="rounded-lg bg-green-50 text-green-800 text-sm p-2">{ESTADO[p.adquisicion_estado]}</div>
               : p.alcanzado ? <button disabled={busy} onClick={() => pedir(p.programa_id)} className="w-full rounded-xl bg-orange text-white py-3 font-semibold disabled:opacity-60">¡Lo logré! Pedir mi herramienta</button> : null}
             {p.condiciones && <details className="text-xs text-gray-500"><summary className="cursor-pointer">Condiciones</summary><p className="mt-1 whitespace-pre-line">{p.condiciones}</p></details>}
@@ -45,7 +45,7 @@ export function Beneficios() {
         })}
         {opcs.map(o => <div key={o.alquiler_id} className="rounded-2xl border border-orange/40 bg-orange/5 p-4 space-y-2">
           <div className="font-semibold">Quedate con tu {o.modelo}</div>
-          <div className="text-sm text-gray-700">Llevás {o.periodos} período(s). Con {o.requeridos} podés adquirirla por {money(o.valor)}.</div>
+          <div className="text-sm text-gray-700">Llevás {o.periodos} día(s). Con {o.requeridos} podés adquirirla por {money(o.valor)}.</div>
           {o.solicitada ? <div className="text-sm text-green-800">Ya enviaste la solicitud.</div> : o.alcanzada ? <button disabled={busy} onClick={() => pedir(o.programa_id, o.alquiler_id)} className="w-full rounded-xl bg-orange text-white py-3 font-semibold">Quiero adquirirla</button> : <div className="text-xs text-gray-500">Todavía no llegás al mínimo.</div>}
         </div>)}
       </section>

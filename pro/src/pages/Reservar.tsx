@@ -82,7 +82,7 @@ export function Reservar({ modeloId, nombre, foto, disponibilidad, onClose, onDo
                 <div className="flex justify-between p-3"><span className="text-gray-600">Retiro</span><b className="capitalize">{fmt(new Date(retiro))} hs</b></div>
                 <div className="flex justify-between p-3"><span className="text-gray-600">Devolución</span><b className="capitalize">{fmt(dev())} hs</b></div>
                 <div className="flex justify-between p-3"><span className="text-gray-600">Tarifa por 24 h</span><b>{money(ev.tarifa_24h ?? 0)}</b></div>
-                <div className="flex justify-between p-3"><span className="text-gray-600">Períodos a cobrar</span><b>{ev.periodos}</b></div>
+                <div className="flex justify-between p-3"><span className="text-gray-600">Días a cobrar</span><b>{ev.periodos}</b></div>
                 <div className="flex justify-between p-3"><span className="text-gray-600">Estimado</span><b className="text-blue text-base">{money(ev.estimado ?? 0)}</b></div>
                 <div className="flex justify-between p-3"><span className="text-gray-600">Garantía</span><b>{ev.garantia && ev.garantia.monto > 0 ? money(ev.garantia.monto) : 'Exenta'}</b></div>
                 {cuenta?.categoria && <div className="flex justify-between p-3"><span className="text-gray-600">Categoría</span><b>{cuenta.categoria}</b></div>}

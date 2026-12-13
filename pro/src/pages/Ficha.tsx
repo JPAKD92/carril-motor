@@ -44,7 +44,7 @@ export function Ficha() {
           <p className="text-xs text-gray-500 mt-1">Si te pasás del horario de devolución se cobra otro día completo (24 h → 48 h → 72 h…).</p>
         </div>
         {promos.map(p => <div key={p.id} className="rounded-xl border border-orange/40 bg-orange/5 p-3 text-sm"><div className="font-semibold text-orange-dark">{p.nombre}</div>
-          <div className="text-gray-700">{p.tipo === 'gratis' ? 'Alquiler gratis' : p.tipo === 'pct' ? `${p.valor}% de descuento` : p.tipo === 'fijo' ? `${money(p.valor ?? 0)} de descuento` : `${p.valor} día(s) bonificado(s)`}{p.condicion_texto ? ` ${p.condicion_texto}` : ''}.{p.hasta ? ` Hasta el ${new Date(p.hasta + 'T12:00:00').toLocaleDateString('es-AR')}.` : ''}</div>
+          <div className="text-gray-700">{p.tipo === 'gratis' ? 'Alquiler gratis' : p.tipo === 'pct' ? `${p.valor}% de descuento` : p.tipo === 'fijo' ? `${money(p.valor ?? 0)} de descuento` : `${p.valor} día(s) gratis`}{p.condicion_texto ? ` ${p.condicion_texto}` : ''}.{p.hasta ? ` Hasta el ${new Date(p.hasta + 'T12:00:00').toLocaleDateString('es-AR')}.` : ''}</div>
           <div className="text-xs text-gray-500 mt-1">También podés alquilarla sin comprar: se cobra la tarifa normal.</div></div>)}
         {it.descripcion && <p className="text-gray-700 whitespace-pre-line">{it.descripcion}</p>}
         {apps.length > 0 && <section><h2 className="font-semibold mb-2">Aplicaciones</h2><ul className="space-y-1">{apps.map(a => <li key={a.id} className="text-sm bg-white border border-gray-200 rounded-lg px-3 py-2">{[a.marca_vehiculo, a.modelo_vehiculo, a.motor, a.anios].filter(Boolean).join(' · ')}</li>)}</ul></section>}

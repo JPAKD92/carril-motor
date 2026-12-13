@@ -5,7 +5,7 @@ interface R { id: string; modelo: string; retiro_desde: string; devolucion_previ
 interface A { id: string; modelo: string; unidad: string; retirado_at: string; devolucion_prevista: string; devuelto_at: string | null; estado: string; tarifa_24h: number; garantia_monto: string | null; periodos_facturables: number | null; importe_devengado: number | null; extension_pendiente: string | null; bonificado: number; cobrado: number; garantia_retenida: number; saldo: number; promo_pendiente: string | null; promo_aplicada: boolean }
 
 const fmt = (iso: string) => new Date(iso).toLocaleString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
-const ESTADO_RES: Record<string, string> = { confirmada: 'Confirmada', condicionada: 'Condicionada', cumplida: 'Retirada', cancelada: 'Cancelada', vencida: 'Vencida' }
+const ESTADO_RES: Record<string, string> = { confirmada: 'Confirmada', condicionada: 'Sujeta a una devolución', cumplida: 'Retirada', cancelada: 'Cancelada', vencida: 'Vencida' }
 
 export function MisAlquileres() {
   const [res, setRes] = useState<R[] | null>(null); const [alq, setAlq] = useState<A[] | null>(null)
@@ -68,7 +68,7 @@ export function MisAlquileres() {
           <div className="flex-1"><div className="font-medium">{a.modelo}</div><div className="text-gray-500">{fmt(a.retirado_at)} → {a.devuelto_at ? fmt(a.devuelto_at) : ''}</div>
             {a.bonificado > 0 && <div className="text-green-700 text-xs">Promo: − {money(a.bonificado)}</div>}
             {a.garantia_retenida > 0 && <div className="text-xs text-gray-500">Garantía en nuestro poder: {money(a.garantia_retenida)}</div>}</div>
-          <div className="text-right text-gray-700">{a.importe_devengado != null ? money(a.importe_devengado) : ''}<div className="text-xs text-gray-400">{a.periodos_facturables} per.</div>
+          <div className="text-right text-gray-700">{a.importe_devengado != null ? money(a.importe_devengado) : ''}<div className="text-xs text-gray-400">{a.periodos_facturables} día(s)</div>
             {a.saldo > 0 ? <div className="text-xs font-semibold text-red-700">Saldo {money(a.saldo)}</div> : <div className="text-xs text-green-700">Al día</div>}</div></div>)}</section>}
     </div>
   )
