@@ -5,7 +5,7 @@ interface R { id: string; modelo: string; retiro_desde: string; devolucion_previ
 interface A { id: string; modelo: string; unidad: string; retirado_at: string; devolucion_prevista: string; devuelto_at: string | null; estado: string; tarifa_24h: number; garantia_monto: string | null; periodos_facturables: number | null; importe_devengado: number | null; extension_pendiente: string | null; bonificado: number; cobrado: number; garantia_retenida: number; saldo: number; promo_pendiente: string | null; promo_aplicada: boolean }
 
 const fmt = (iso: string) => new Date(iso).toLocaleString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
-const ESTADO_RES: Record<string, string> = { confirmada: 'Confirmada', condicionada: 'Sujeta a una devolución', cumplida: 'Retirada', cancelada: 'Cancelada', vencida: 'Vencida' }
+const ESTADO_RES: Record<string, string> = { confirmada: 'Confirmada', condicionada: 'Confirmada (depende de una devolución)', cumplida: 'Retirada', cancelada: 'Cancelada', vencida: 'Vencida' }
 
 export function MisAlquileres() {
   const [res, setRes] = useState<R[] | null>(null); const [alq, setAlq] = useState<A[] | null>(null)

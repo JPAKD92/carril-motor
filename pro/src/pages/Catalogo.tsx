@@ -9,7 +9,8 @@ interface Item { id: string; codigo: string; nombre: string; marca: string | nul
 export function Catalogo() {
   const { cuenta } = useAuth()
   const [items, setItems] = useState<Item[] | null>(null)
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(''); const [disp, setDisp] = useState<Record<string, { estado: string; fecha?: string }>>({})
+  useEffect(() => { supabase.rpc('pro_disponibilidades').then(r => setDisp((r.data ?? {}) as Record<string, { estado: string; fecha?: string }>)) }, [])
   useEffect(() => { supabase.from('pro_catalogo').select('*').order('nombre').then(r => setItems((r.data ?? []) as Item[])) }, [])
   const f = (items ?? []).filter(i => (i.nombre + ' ' + i.codigo + ' ' + (i.marca ?? '') + ' ' + (i.categoria ?? '')).toLowerCase().includes(q.toLowerCase()))
   return (
@@ -33,6 +34,7 @@ export function Catalogo() {
             <div className="p-3">
               <div className="font-semibold text-sm leading-snug line-clamp-2 min-h-10">{i.nombre}</div>
               <div className="mt-1 text-blue font-display font-bold text-lg">{i.tarifa_24h != null ? money(i.tarifa_24h) : '—'}<span className="text-xs font-sans font-normal text-gray-500"> / 24 h</span></div>
+              {disp[i.id] && <div className={`mt-1 text-xs font-medium ${disp[i.id].estado === 'disponible' ? 'text-green-700' : 'text-amber-700'}`}>{disp[i.id].estado === 'disponible' ? '● Disponible' : disp[i.id].fecha ? `Se libera el ${new Date(disp[i.id].fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' })}` : 'No disponible'}</div>}
             </div>
           </Link>
         ))}

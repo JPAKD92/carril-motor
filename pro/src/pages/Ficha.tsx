@@ -50,18 +50,19 @@ export function Ficha() {
         {apps.length > 0 && <section><h2 className="font-semibold mb-2">Aplicaciones</h2><ul className="space-y-1">{apps.map(a => <li key={a.id} className="text-sm bg-white border border-gray-200 rounded-lg px-3 py-2">{[a.marca_vehiculo, a.modelo_vehiculo, a.motor, a.anios].filter(Boolean).join(' · ')}</li>)}</ul></section>}
         {comps.length > 0 && <section><h2 className="font-semibold mb-2">Qué incluye</h2><ul className="space-y-1">{comps.map(c => <li key={c.id} className="text-sm text-gray-700">{c.cantidad}× {c.nombre}</li>)}</ul></section>}
         {disp && <Disp d={disp} />}
-        <button onClick={() => setAbrir(true)} className="w-full rounded-xl bg-orange text-white py-4 text-base font-semibold active:bg-orange-dark">Reservar</button>
+        <button onClick={() => setAbrir(true)} className="w-full rounded-xl bg-orange text-white py-4 text-base font-semibold active:bg-orange-dark">{disp?.estado === 'proxima' ? 'Reservar para cuando se libere' : 'Reservar'}</button>
         {disp && (disp.estado === 'no_disponible' || disp.estado === 'proxima') && (
           <button disabled={espera} onClick={async () => { await supabase.rpc('pro_unirse_lista_espera', { p_modelo: id }); setEspera(true) }} className="w-full rounded-xl border border-blue text-blue py-3.5 font-semibold disabled:opacity-60">{espera ? 'Te vamos a avisar' : 'Avisame cuando haya'}</button>)}
       </div>
-      {abrir && <Reservar modeloId={it.id} nombre={it.nombre} foto={fotos[0] ? fotoUrl(fotos[0].path) : undefined} disponibilidad={disp?.estado === 'disponible' ? 'Disponible' : disp?.estado === 'limitada' ? 'Disponibilidad limitada' : undefined} onClose={() => setAbrir(false)} onDone={cargarDisp} />}
+      {abrir && <Reservar modeloId={it.id} nombre={it.nombre} foto={fotos[0] ? fotoUrl(fotos[0].path) : undefined} proxima={disp?.estado === 'proxima' ? disp.fecha : undefined} onClose={() => setAbrir(false)} onDone={cargarDisp} />}
     </div>
   )
 }
 
 function Disp({ d }: { d: { estado: string; fecha?: string } }) {
-  const t = d.estado === 'disponible' ? ['bg-green-50 text-green-800', 'Disponible'] : d.estado === 'limitada' ? ['bg-amber-50 text-amber-800', 'Disponibilidad limitada']
-    : d.estado === 'proxima' ? ['bg-amber-50 text-amber-800', `No disponible hoy. Próxima disponibilidad prevista: ${new Date(d.fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: '2-digit', month: '2-digit' })}`]
-    : ['bg-gray-100 text-gray-700', 'No disponible temporalmente']
-  return <div className={`rounded-xl px-4 py-3 text-sm font-medium ${t[0]}`}>{t[1]}</div>
+  const f = d.fecha ? new Date(d.fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
+  const t = d.estado === 'disponible' ? ['bg-green-50 text-green-800', 'Disponible', 'Podés reservarla y retirarla hoy mismo.']
+    : d.estado === 'proxima' ? ['bg-amber-50 text-amber-800', `No disponible · se libera el ${f}`, 'Ahora están todas alquiladas o reservadas. Podés reservarla desde ese día.']
+    : ['bg-gray-100 text-gray-700', 'No disponible', 'No tiene fecha de liberación cercana. Tocá “Avisame cuando haya”.']
+  return <div className={`rounded-xl px-4 py-3 ${t[0]}`}><div className="font-semibold">{t[1]}</div><div className="text-sm opacity-90">{t[2]}</div></div>
 }

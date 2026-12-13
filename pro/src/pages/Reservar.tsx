@@ -11,8 +11,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const localInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 function siguienteHabil() { const d = new Date(Date.now() + 24 * 3600e3); d.setHours(9, 0, 0, 0); if (d.getDay() === 0) d.setDate(d.getDate() + 1); return d }
 
-export function Reservar({ modeloId, nombre, foto, disponibilidad, onClose, onDone }: { modeloId: string; nombre: string; foto?: string; disponibilidad?: string; onClose: () => void; onDone: () => void }) {
-  const [retiro, setRetiro] = useState(localInput(siguienteHabil()))
+export function Reservar({ modeloId, nombre, foto, proxima, onClose, onDone }: { modeloId: string; nombre: string; foto?: string; proxima?: string; onClose: () => void; onDone: () => void }) {
+  const [retiro, setRetiro] = useState(localInput(proxima ? new Date(proxima + 'T09:00:00') : siguienteHabil()))
   const [dias, setDias] = useState(1)
   const [ev, setEv] = useState<Ev | null>(null)
   const [acepta, setAcepta] = useState(false); const [promo, setPromo] = useState('')
@@ -53,7 +53,7 @@ export function Reservar({ modeloId, nombre, foto, disponibilidad, onClose, onDo
           <div className="w-20 h-20 rounded-2xl bg-gray-100 overflow-hidden shrink-0 grid place-items-center">{foto ? <img src={foto} alt="" className="w-full h-full object-cover" /> : <Gift size={24} className="text-gray-300" />}</div>
           <div className="min-w-0"><h2 className="font-display text-xl font-bold text-blue leading-tight">{nombre}</h2>
             {ev && <div className={`text-sm font-medium ${ev.ok ? (ev.estado === 'condicionada' ? 'text-amber-700' : 'text-green-700') : 'text-red-700'}`}>{ev.ok ? (ev.estado === 'condicionada' ? 'Sujeta a una devolución previa' : 'Disponible para esas fechas') : 'No disponible para esas fechas'}</div>}
-            {!ev && disponibilidad && <div className="text-sm text-gray-500">{disponibilidad}</div>}</div>
+</div>
         </div>
 
         {hecha ? (
@@ -77,6 +77,7 @@ export function Reservar({ modeloId, nombre, foto, disponibilidad, onClose, onDo
           <div className="mt-4 min-h-24">
             {!ev && !err && <p className="text-center text-gray-400 py-6">Calculando…</p>}
             {ev && !ev.ok && <div className="flex gap-2 rounded-xl bg-red-50 text-red-800 p-3 text-sm"><AlertCircle size={18} className="shrink-0 mt-0.5" />{ev.motivo}</div>}
+            {ev && !ev.ok && proxima && retiro.slice(0, 10) < proxima && <button onClick={() => setRetiro(proxima + 'T09:00')} className="mt-2 w-full rounded-xl border border-blue text-blue py-3 text-sm font-semibold">Se libera el {new Date(proxima + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'numeric' })} · usar esa fecha</button>}
             {ev?.ok && <div className="space-y-3">
               <div className="rounded-xl bg-gray-50 border border-gray-200 divide-y divide-gray-200 text-sm">
                 <div className="flex justify-between p-3"><span className="text-gray-600">Retiro</span><b className="capitalize">{fmt(new Date(retiro))} hs</b></div>
