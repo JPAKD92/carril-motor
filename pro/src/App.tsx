@@ -1,0 +1,61 @@
+import { BrowserRouter, Routes, Route, Navigate, NavLink, Outlet } from 'react-router-dom'
+import { Wrench, UserRound, CalendarClock } from 'lucide-react'
+import { AuthProvider, useAuth } from './Auth'
+import { Login } from './pages/Login'
+import { Catalogo } from './pages/Catalogo'
+import { Ficha } from './pages/Ficha'
+import { MisAlquileres } from './pages/MisAlquileres'
+import { Cuenta } from './pages/Cuenta'
+
+function Shell() {
+  const { session, cuenta, loading, denied, signOut } = useAuth()
+  if (loading) return <div className="h-dvh grid place-items-center text-gray-500">Cargando…</div>
+  if (!session) return <Navigate to="/login" replace />
+  if (denied || !cuenta) return (
+    <div className="h-dvh grid place-items-center p-6 text-center">
+      <div className="max-w-xs space-y-4">
+        <img src="/logo.png" className="h-12 mx-auto" alt="Carril Motor" />
+        <p className="text-gray-700">Esta cuenta no tiene acceso a Carril Motor PRO. Si creés que es un error, escribinos por WhatsApp.</p>
+        <button onClick={signOut} className="w-full rounded-xl bg-blue text-white py-3.5 font-semibold">Salir</button>
+      </div>
+    </div>
+  )
+  const tab = ({ isActive }: { isActive: boolean }) => `flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-xs font-medium ${isActive ? 'text-blue' : 'text-gray-500'}`
+  return (
+    <div className="min-h-dvh flex flex-col">
+      <header className="bg-white border-b border-gray-200 pt-safe sticky top-0 z-20">
+        <div className="h-14 px-4 flex items-center max-w-2xl mx-auto w-full">
+          <img src="/logo.png" className="h-8" alt="Carril Motor" />
+          <span className="ml-2 font-display font-bold tracking-wide text-orange text-lg leading-none mt-1">PRO</span>
+        </div>
+      </header>
+      <main className="flex-1 w-full max-w-2xl mx-auto pb-24"><Outlet /></main>
+      <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 pb-safe z-20">
+        <div className="max-w-2xl mx-auto flex">
+          <NavLink to="/" end className={tab}><Wrench size={22} />Herramientas</NavLink>
+          <NavLink to="/alquileres" className={tab}><CalendarClock size={22} />Mis alquileres</NavLink>
+          <NavLink to="/cuenta" className={tab}><UserRound size={22} />Mi cuenta</NavLink>
+        </div>
+      </nav>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<Shell />}>
+            <Route index element={<Catalogo />} />
+            <Route path="herramienta/:id" element={<Ficha />} />
+            <Route path="alquileres" element={<MisAlquileres />} />
+            <Route path="cuenta" element={<Cuenta />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}

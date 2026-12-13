@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --color-blue: #133b75;
+  --color-blue-dark: #0e2c58;
+  --color-orange: #f57c00;
+  --color-orange-dark: #e06f00;
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", sans-serif;
+}
+
+html, body { background: #f4f6f9; color: #1f2937; -webkit-tap-highlight-color: transparent; }
+.pt-safe { padding-top: env(safe-area-inset-top); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
