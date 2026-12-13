@@ -1,0 +1,6 @@
+Respaldos de Carril Motor (Supabase)
+- Cada carpeta fechada trae una tabla por archivo (.json.gz, filas completas), la lista de usuarios (sin contraseñas) y el listado de archivos subidos.
+- Las fotos (order-images, pro-publico, sitio) NO se copian: solo su listado.
+- pedido_catalogo y oraculo_paginas se omiten a propósito: se regeneran desde el ERP / catálogos.
+- El esquema (tablas, funciones, reglas) está versionado en git: supabase/migrations.
+- Restaurar: pedirle a Claude "restaurá la tabla X desde el respaldo del <fecha>".

@@ -12,11 +12,13 @@ import { Beneficios } from './pages/Beneficios'
 
 function Shell() {
   const { session, cuenta, loading, denied, signOut } = useAuth()
-  const [sinLeer, setSinLeer] = useState(0)
+  const [sinLeer, setSinLeer] = useState(0); const [hayBenef, setHayBenef] = useState(false)
   useEffect(() => {
     if (!cuenta) return
     const f = () => supabase.from('pro_mis_avisos').select('id', { count: 'exact', head: true }).is('leida_at', null).then(r => setSinLeer(r.count ?? 0))
-    f(); window.addEventListener('avisos', f); return () => window.removeEventListener('avisos', f)
+    f(); window.addEventListener('avisos', f)
+    Promise.all([supabase.from('pro_mi_progreso').select('programa_id', { count: 'exact', head: true }), supabase.from('pro_mis_avisos').select('id', { count: 'exact', head: true })]).then(([p, a]) => setHayBenef((p.count ?? 0) + (a.count ?? 0) > 0))
+   ; return () => window.removeEventListener('avisos', f)
   }, [cuenta])
   if (loading) return <div className="h-dvh grid place-items-center text-gray-500">Cargando…</div>
   if (!session) return <Navigate to="/login" replace />
@@ -43,7 +45,7 @@ function Shell() {
         <div className="max-w-2xl mx-auto flex">
           <NavLink to="/" end className={tab}><Wrench size={22} />Herramientas</NavLink>
           <NavLink to="/alquileres" className={tab}><CalendarClock size={22} />Mis alquileres</NavLink>
-          <NavLink to="/beneficios" className={tab}><span className="relative"><Gift size={22} />{sinLeer > 0 && <span className="absolute -top-1 -right-2 bg-orange text-white rounded-full text-[10px] min-w-4 h-4 px-1 grid place-items-center">{sinLeer}</span>}</span>Beneficios</NavLink>
+          {hayBenef && <NavLink to="/beneficios" className={tab}><span className="relative"><Gift size={22} />{sinLeer > 0 && <span className="absolute -top-1 -right-2 bg-orange text-white rounded-full text-[10px] min-w-4 h-4 px-1 grid place-items-center">{sinLeer}</span>}</span>Beneficios</NavLink>}
           <NavLink to="/cuenta" className={tab}><UserRound size={22} />Mi cuenta</NavLink>
         </div>
       </nav>

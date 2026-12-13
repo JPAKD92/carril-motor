@@ -53,7 +53,7 @@ export function Ficha() {
         {disp && (disp.estado === 'no_disponible' || disp.estado === 'proxima') && (
           <button disabled={espera} onClick={async () => { await supabase.rpc('pro_unirse_lista_espera', { p_modelo: id }); setEspera(true) }} className="w-full rounded-xl border border-blue text-blue py-3.5 font-semibold disabled:opacity-60">{espera ? 'Te vamos a avisar' : 'Avisame cuando haya'}</button>)}
       </div>
-      {abrir && <Reservar modeloId={it.id} nombre={it.nombre} onClose={() => setAbrir(false)} onDone={cargarDisp} />}
+      {abrir && <Reservar modeloId={it.id} nombre={it.nombre} foto={fotos[0] ? fotoUrl(fotos[0].path) : undefined} disponibilidad={disp?.estado === 'disponible' ? 'Disponible' : disp?.estado === 'limitada' ? 'Disponibilidad limitada' : undefined} onClose={() => setAbrir(false)} onDone={cargarDisp} />}
     </div>
   )
 }

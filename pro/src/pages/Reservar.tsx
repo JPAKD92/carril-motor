@@ -11,7 +11,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const localInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 function siguienteHabil() { const d = new Date(Date.now() + 24 * 3600e3); d.setHours(9, 0, 0, 0); if (d.getDay() === 0) d.setDate(d.getDate() + 1); return d }
 
-export function Reservar({ modeloId, nombre, onClose, onDone }: { modeloId: string; nombre: string; onClose: () => void; onDone: () => void }) {
+export function Reservar({ modeloId, nombre, foto, disponibilidad, onClose, onDone }: { modeloId: string; nombre: string; foto?: string; disponibilidad?: string; onClose: () => void; onDone: () => void }) {
   const [retiro, setRetiro] = useState(localInput(siguienteHabil()))
   const [dias, setDias] = useState(1)
   const [ev, setEv] = useState<Ev | null>(null)
@@ -48,7 +48,13 @@ export function Reservar({ modeloId, nombre, onClose, onDone }: { modeloId: stri
   return (
     <div className="fixed inset-0 z-40 bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
       <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 pb-safe max-h-[92dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="flex items-start mb-3"><div className="flex-1"><div className="text-xs text-gray-500">Reservar</div><h2 className="font-display text-xl font-bold text-blue leading-tight">{nombre}</h2></div><button onClick={onClose} aria-label="Cerrar" className="p-1"><X size={22} /></button></div>
+        <div className="flex items-start mb-1"><div className="flex-1 text-xs font-semibold tracking-wider text-gray-400 uppercase">Confirmá tu reserva</div><button onClick={onClose} aria-label="Cerrar" className="p-1 -mt-1"><X size={22} /></button></div>
+        <div className="flex gap-3 items-center pb-4 mb-4 border-b border-gray-200">
+          <div className="w-20 h-20 rounded-2xl bg-gray-100 overflow-hidden shrink-0 grid place-items-center">{foto ? <img src={foto} alt="" className="w-full h-full object-cover" /> : <Gift size={24} className="text-gray-300" />}</div>
+          <div className="min-w-0"><h2 className="font-display text-xl font-bold text-blue leading-tight">{nombre}</h2>
+            {ev && <div className={`text-sm font-medium ${ev.ok ? (ev.estado === 'condicionada' ? 'text-amber-700' : 'text-green-700') : 'text-red-700'}`}>{ev.ok ? (ev.estado === 'condicionada' ? 'Sujeta a una devolución previa' : 'Disponible para esas fechas') : 'No disponible para esas fechas'}</div>}
+            {!ev && disponibilidad && <div className="text-sm text-gray-500">{disponibilidad}</div>}</div>
+        </div>
 
         {hecha ? (
           <div className="text-center py-6 space-y-3">
@@ -73,6 +79,8 @@ export function Reservar({ modeloId, nombre, onClose, onDone }: { modeloId: stri
             {ev && !ev.ok && <div className="flex gap-2 rounded-xl bg-red-50 text-red-800 p-3 text-sm"><AlertCircle size={18} className="shrink-0 mt-0.5" />{ev.motivo}</div>}
             {ev?.ok && <div className="space-y-3">
               <div className="rounded-xl bg-gray-50 border border-gray-200 divide-y divide-gray-200 text-sm">
+                <div className="flex justify-between p-3"><span className="text-gray-600">Retiro</span><b className="capitalize">{fmt(new Date(retiro))} hs</b></div>
+                <div className="flex justify-between p-3"><span className="text-gray-600">Devolución</span><b className="capitalize">{fmt(dev())} hs</b></div>
                 <div className="flex justify-between p-3"><span className="text-gray-600">Tarifa por 24 h</span><b>{money(ev.tarifa_24h ?? 0)}</b></div>
                 <div className="flex justify-between p-3"><span className="text-gray-600">Períodos a cobrar</span><b>{ev.periodos}</b></div>
                 <div className="flex justify-between p-3"><span className="text-gray-600">Estimado</span><b className="text-blue text-base">{money(ev.estimado ?? 0)}</b></div>
