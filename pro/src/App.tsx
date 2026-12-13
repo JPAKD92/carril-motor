@@ -1,14 +1,23 @@
 import { BrowserRouter, Routes, Route, Navigate, NavLink, Outlet } from 'react-router-dom'
-import { Wrench, UserRound, CalendarClock } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Wrench, UserRound, CalendarClock, Gift } from 'lucide-react'
+import { supabase } from './lib/supabase'
 import { AuthProvider, useAuth } from './Auth'
 import { Login } from './pages/Login'
 import { Catalogo } from './pages/Catalogo'
 import { Ficha } from './pages/Ficha'
 import { MisAlquileres } from './pages/MisAlquileres'
 import { Cuenta } from './pages/Cuenta'
+import { Beneficios } from './pages/Beneficios'
 
 function Shell() {
   const { session, cuenta, loading, denied, signOut } = useAuth()
+  const [sinLeer, setSinLeer] = useState(0)
+  useEffect(() => {
+    if (!cuenta) return
+    const f = () => supabase.from('pro_mis_avisos').select('id', { count: 'exact', head: true }).is('leida_at', null).then(r => setSinLeer(r.count ?? 0))
+    f(); window.addEventListener('avisos', f); return () => window.removeEventListener('avisos', f)
+  }, [cuenta])
   if (loading) return <div className="h-dvh grid place-items-center text-gray-500">Cargando…</div>
   if (!session) return <Navigate to="/login" replace />
   if (denied || !cuenta) return (
@@ -34,6 +43,7 @@ function Shell() {
         <div className="max-w-2xl mx-auto flex">
           <NavLink to="/" end className={tab}><Wrench size={22} />Herramientas</NavLink>
           <NavLink to="/alquileres" className={tab}><CalendarClock size={22} />Mis alquileres</NavLink>
+          <NavLink to="/beneficios" className={tab}><span className="relative"><Gift size={22} />{sinLeer > 0 && <span className="absolute -top-1 -right-2 bg-orange text-white rounded-full text-[10px] min-w-4 h-4 px-1 grid place-items-center">{sinLeer}</span>}</span>Beneficios</NavLink>
           <NavLink to="/cuenta" className={tab}><UserRound size={22} />Mi cuenta</NavLink>
         </div>
       </nav>
@@ -51,6 +61,7 @@ export default function App() {
             <Route index element={<Catalogo />} />
             <Route path="herramienta/:id" element={<Ficha />} />
             <Route path="alquileres" element={<MisAlquileres />} />
+            <Route path="beneficios" element={<Beneficios />} />
             <Route path="cuenta" element={<Cuenta />} />
           </Route>
           <Route path="*" element={<Navigate to="/" />} />
