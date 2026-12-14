@@ -43,6 +43,13 @@ export function Ficha() {
         </div>
         {fotos.length > 1 && <div className="flex gap-2 pt-3 overflow-x-auto">{fotos.map((f, i) => <button key={f.id} onClick={() => setIx(i)} className={`shrink-0 w-14 h-14 rounded-xl overflow-hidden border-2 bg-[#fff] ${i === ix ? 'border-orange' : 'border-transparent opacity-70'}`}><img src={fotoUrl(f.path)} className="w-full h-full object-cover" alt="" /></button>)}</div>}
       </div>
+      {prog && prog.requeridos > 0 && <div className="px-4 pt-4">
+        <div className="card-pro rounded-3xl p-4 space-y-3">
+          <Casilleros hechos={prog.completados} total={prog.requeridos} />
+          <ProgresoTexto hechos={prog.completados} total={prog.requeridos} />
+          <Link to="/beneficios" className="block text-center text-xs text-gray-500">Alquilá y equipate · <span className="underline">cómo funciona</span></Link>
+        </div>
+      </div>}
       <div className="p-4 space-y-4">
         <div>
           {disp && <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold mb-2 ${libre ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800'}`}><span className="w-1.5 h-1.5 rounded-full bg-current" />{libre ? 'Disponible hoy' : disp.estado === 'proxima' ? `Se libera el ${fechaLib}` : 'No disponible'}</span>}
@@ -57,13 +64,6 @@ export function Ficha() {
             <li className="flex gap-2"><Clock size={16} className="text-gray-400 shrink-0 mt-0.5" />Cada día son 24 h desde que la retirás. Si te pasás, se cobra otro día.</li>
           </ul>
         </div>
-
-        {prog && prog.requeridos > 0 && <div className="card-pro rounded-2xl p-4 space-y-3">
-          <div className="text-xs font-semibold tracking-wider text-gray-400 uppercase text-center">Alquilá y equipate</div>
-          <Casilleros hechos={prog.completados} total={prog.requeridos} />
-          <ProgresoTexto hechos={prog.completados} total={prog.requeridos} />
-          <Link to="/beneficios" className="block text-center text-xs text-gray-500 underline">Cómo funciona</Link>
-        </div>}
 
         {promos.map(p => <div key={p.id} className="rounded-2xl border border-orange/40 bg-orange/5 p-4 text-sm"><div className="font-semibold text-orange-dark flex items-center gap-1.5"><Tag size={15} />{p.nombre}</div>
           <div className="text-gray-700 mt-1">{p.tipo === 'gratis' ? 'Alquiler gratis' : p.tipo === 'pct' ? `${p.valor}% de descuento` : p.tipo === 'fijo' ? `${money(p.valor ?? 0)} de descuento` : `${p.valor} día(s) gratis`}{p.condicion_texto ? ` ${p.condicion_texto}` : ''}.{p.hasta ? ` Hasta el ${new Date(p.hasta + 'T12:00:00').toLocaleDateString('es-AR')}.` : ''}</div>

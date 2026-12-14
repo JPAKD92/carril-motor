@@ -37,7 +37,7 @@ export function Catalogo() {
             <div className="p-3">
               <div className="font-semibold text-sm leading-snug line-clamp-2 min-h-10">{i.nombre}</div>
               <div className="mt-1 text-orange font-display font-bold text-xl">{i.tarifa_24h != null ? money(i.tarifa_24h) : '—'}<span className="text-xs font-sans font-normal text-gray-500"> / 24 h</span></div>
-              {disp[i.id] && <div className={`mt-1 text-xs font-medium ${disp[i.id].estado === 'disponible' ? 'text-green-700' : 'text-amber-700'}`}>{disp[i.id].estado === 'disponible' ? '● Disponible' : disp[i.id].fecha ? `Se libera el ${new Date(disp[i.id].fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' })}` : 'No disponible'}</div>}
+              {disp[i.id] && <div className={`mt-1 text-xs font-medium ${disp[i.id].estado === 'disponible' ? 'text-green-700' : 'text-amber-700'}`}>{disp[i.id].estado === 'disponible' ? '● Disponible' : disp[i.id].fecha ? `Se libera el ${new Date(disp[i.id].fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'short' })} ${Number(disp[i.id].fecha!.slice(8, 10))}/${Number(disp[i.id].fecha!.slice(5, 7))}` : 'No disponible'}</div>}
               {prog[i.id] && <div className="mt-2 pt-2 border-t border-gray-200"><Casilleros mini hechos={prog[i.id].completados} total={prog[i.id].requeridos} /><div className="text-[11px] text-gray-500 mt-1">{Math.min(prog[i.id].completados, prog[i.id].requeridos)} de {prog[i.id].requeridos} para que sea tuya</div></div>}
             </div>
           </Link>
