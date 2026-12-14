@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#133b75" />
+    <meta name="theme-color" content="#0c2550" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Carril PRO" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon-192.png" />
@@ -15,7 +15,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" />
     <title>Carril Motor PRO</title>
   </head>
-  <body>
+  <body style="background:#081a36">
+    <div id="splash"><div class="sp"><img src="/logo-claro.png" alt="Carril Motor" /><div class="pro">PRO</div><div class="linea"></div><div class="lema">Una extensión de tu taller</div></div></div>
+    <script>
+      // la animación se ve una vez por apertura de la app, no en cada recarga
+      (function () { var s = document.getElementById('splash'); try { if (sessionStorage.getItem('splash')) { s.remove(); return } sessionStorage.setItem('splash', '1') } catch (e) {} setTimeout(function () { s.remove() }, 2300) })()
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

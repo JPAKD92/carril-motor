@@ -3,6 +3,7 @@ import { X, CheckCircle2, AlertCircle } from 'lucide-react'
 import { Gift } from 'lucide-react'
 import { supabase, money } from '../lib/supabase'
 import { useAuth } from '../Auth'
+import { Casilleros } from '../Casilleros'
 
 interface Promo { id: string; nombre: string; tipo: string; valor: number | null; condicion_texto: string | null; requiere_compra: boolean; estimado_con_promo: number }
 interface Ev { promociones?: Promo[]; ok: boolean; estado?: 'confirmada' | 'condicionada'; motivo?: string; aviso?: string; tarifa_24h?: number; periodos?: number; estimado?: number; garantia?: { monto: number; tipo: string }; reserva_id?: string }
@@ -88,11 +89,10 @@ export function Reservar({ modeloId, nombre, foto, proxima, onClose, onDone }: {
                 <div className="flex justify-between p-3"><span className="text-gray-600">Garantía</span><b>{ev.garantia && ev.garantia.monto > 0 ? money(ev.garantia.monto) : 'Exenta'}</b></div>
                 {cuenta?.categoria && <div className="flex justify-between p-3"><span className="text-gray-600">Categoría</span><b>{cuenta.categoria}</b></div>}
               </div>
-              {prog && prog.requeridos > 0 && <div className="rounded-xl bg-gray-900 text-white p-3 space-y-1.5">
+              {prog && prog.requeridos > 0 && <div className="card-pro rounded-xl p-3 space-y-2">
                 <div className="flex items-center gap-2 font-semibold text-sm"><Gift size={16} className="text-orange" /> Alquilá y equipate</div>
-                <div className="text-xs text-gray-300">Este alquiler computa para tu beneficio si cumple las condiciones del programa.</div>
-                <div className="h-2 bg-white/20 rounded-full overflow-hidden"><div className="h-full bg-orange" style={{ width: Math.min(100, prog.completados * 100 / prog.requeridos) + '%' }} /></div>
-                <div className="text-xs">Actualmente tenés {Math.min(prog.completados, prog.requeridos)} de {prog.requeridos} alquileres completados.</div></div>}
+                <Casilleros mini hechos={prog.completados} total={prog.requeridos} />
+                <div className="text-xs text-gray-500">Llevás {Math.min(prog.completados, prog.requeridos)} de {prog.requeridos}. Este alquiler suma uno cuando lo devolvés y está pago.</div></div>}
               {ev.promociones && ev.promociones.length > 0 && <div className="space-y-2">
                 <div className="text-sm font-medium">Promociones</div>
                 <label className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${promo === '' ? 'border-blue bg-blue/5' : 'border-gray-200'}`}><input type="radio" className="mt-1" checked={promo === ''} onChange={() => setPromo('')} /><span>Sin promoción · {money(ev.estimado ?? 0)}</span></label>

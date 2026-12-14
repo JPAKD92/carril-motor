@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ChevronLeft, ImageOff } from 'lucide-react'
 import { supabase, fotoUrl, money } from '../lib/supabase'
 import { Reservar } from './Reservar'
+import { Casilleros, ProgresoTexto } from '../Casilleros'
 
 interface Item { id: string; codigo: string; nombre: string; marca: string | null; descripcion: string | null; tarifa_24h: number | null }
 interface Foto { id: string; path: string; portada: boolean }
@@ -16,11 +17,13 @@ export function Ficha() {
   const [fotos, setFotos] = useState<Foto[]>([]); const [apps, setApps] = useState<App[]>([]); const [comps, setComps] = useState<Comp[]>([])
   const [ix, setIx] = useState(0); const [promos, setPromos] = useState<PromoV[]>([])
   const [disp, setDisp] = useState<{ estado: string; fecha?: string } | null>(null)
+  const [prog, setProg] = useState<{ completados: number; requeridos: number; importe_adicional: number } | null>(null)
   const [abrir, setAbrir] = useState(false); const [espera, setEspera] = useState(false)
   const cargarDisp = () => id && supabase.rpc('pro_estado_disponibilidad', { p_modelo: id }).then(r => setDisp(r.data as { estado: string; fecha?: string }))
   useEffect(() => {
     if (!id) return
     cargarDisp()
+    supabase.from('pro_mi_progreso').select('completados,requeridos,importe_adicional').eq('modelo_id', id).eq('modalidad', 'contador').maybeSingle().then(r => setProg(r.data as never))
     supabase.from('pro_promociones_vigentes').select('*').eq('modelo_id', id).then(r => setPromos((r.data ?? []) as PromoV[]))
     supabase.from('pro_catalogo').select('*').eq('id', id).maybeSingle().then(r => setIt((r.data as Item) ?? null))
     supabase.from('pro_modelo_fotos').select('id,path,portada').eq('modelo_id', id).order('portada', { ascending: false }).order('orden').then(r => setFotos((r.data ?? []) as Foto[]))
@@ -40,9 +43,15 @@ export function Ficha() {
         <div>
           <div className="text-xs text-gray-500">{it.codigo}{it.marca ? ` · ${it.marca}` : ''}</div>
           <h1 className="font-display text-2xl font-bold text-blue leading-tight">{it.nombre}</h1>
-          <div className="mt-2 font-display font-bold text-3xl text-blue">{it.tarifa_24h != null ? money(it.tarifa_24h) : '—'}<span className="text-sm font-sans font-normal text-gray-500"> cada 24 h · domingos y feriados no se cobran</span></div>
+          <div className="mt-2 font-display font-bold text-3xl text-orange">{it.tarifa_24h != null ? money(it.tarifa_24h) : '—'}<span className="text-sm font-sans font-normal text-gray-500"> cada 24 h · domingos y feriados no se cobran</span></div>
           <p className="text-xs text-gray-500 mt-1">Si te pasás del horario de devolución se cobra otro día completo (24 h → 48 h → 72 h…).</p>
         </div>
+        {prog && prog.requeridos > 0 && <div className="card-pro rounded-2xl p-4 space-y-3">
+          <div className="text-xs font-semibold tracking-wider text-gray-400 uppercase text-center">Alquilá y equipate</div>
+          <Casilleros hechos={prog.completados} total={prog.requeridos} />
+          <ProgresoTexto hechos={prog.completados} total={prog.requeridos} />
+          <Link to="/beneficios" className="block text-center text-xs text-gray-500 underline">Cómo funciona</Link>
+        </div>}
         {promos.map(p => <div key={p.id} className="rounded-xl border border-orange/40 bg-orange/5 p-3 text-sm"><div className="font-semibold text-orange-dark">{p.nombre}</div>
           <div className="text-gray-700">{p.tipo === 'gratis' ? 'Alquiler gratis' : p.tipo === 'pct' ? `${p.valor}% de descuento` : p.tipo === 'fijo' ? `${money(p.valor ?? 0)} de descuento` : `${p.valor} día(s) gratis`}{p.condicion_texto ? ` ${p.condicion_texto}` : ''}.{p.hasta ? ` Hasta el ${new Date(p.hasta + 'T12:00:00').toLocaleDateString('es-AR')}.` : ''}</div>
           <div className="text-xs text-gray-500 mt-1">También podés alquilarla sin comprar: se cobra la tarifa normal.</div></div>)}
