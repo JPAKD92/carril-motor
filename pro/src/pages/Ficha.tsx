@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ChevronLeft, Check, Clock, Tag, Car, Package } from 'lucide-react'
+import { ChevronLeft, X, ZoomIn, ShoppingBag, Check, Clock, Tag, Car, Package } from 'lucide-react'
 import { supabase, fotoUrl, money } from '../lib/supabase'
 import { Reservar } from './Reservar'
 import { SinFoto } from '../SinFoto'
 import { Casilleros, ProgresoTexto } from '../Casilleros'
 
-interface Item { id: string; codigo: string; nombre: string; marca: string | null; descripcion: string | null; tarifa_24h: number | null }
+interface Item { id: string; codigo: string; nombre: string; marca: string | null; descripcion: string | null; tarifa_24h: number | null; precio_venta: number | null }
+const WHATSAPP = '5491123364253'
 interface Foto { id: string; path: string; portada: boolean }
 interface App { id: string; marca_vehiculo: string | null; modelo_vehiculo: string | null; motor: string | null; anios: string | null }
 interface PromoV { id: string; nombre: string; condicion_texto: string | null; tipo: string; valor: number | null; hasta: string | null }
@@ -19,6 +20,7 @@ export function Ficha() {
   const [ix, setIx] = useState(0); const [promos, setPromos] = useState<PromoV[]>([])
   const [disp, setDisp] = useState<{ estado: string; fecha?: string } | null>(null)
   const [prog, setProg] = useState<{ completados: number; requeridos: number; importe_adicional: number } | null>(null)
+  const [visor, setVisor] = useState(false); const [zoom, setZoom] = useState(false)
   const [abrir, setAbrir] = useState(false); const [espera, setEspera] = useState(false)
   const cargarDisp = () => id && supabase.rpc('pro_estado_disponibilidad', { p_modelo: id }).then(r => setDisp(r.data as { estado: string; fecha?: string }))
   useEffect(() => {
@@ -40,7 +42,8 @@ export function Ficha() {
       <Link to="/" className="inline-flex items-center gap-1 text-gray-500 text-sm font-medium px-4 py-3"><ChevronLeft size={18} />Herramientas</Link>
       <div className="px-4">
         <div className="relative rounded-3xl overflow-hidden bg-[#fff] aspect-[4/3] grid place-items-center shadow-lg">
-          {fotos[ix] ? <img src={fotoUrl(fotos[ix].path)} className="w-full h-full object-contain" alt={it.nombre} /> : <SinFoto />}
+          {fotos[ix] ? <button onClick={() => { setZoom(false); setVisor(true) }} className="w-full h-full" aria-label="Ampliar foto"><img src={fotoUrl(fotos[ix].path)} className="w-full h-full object-contain" alt={it.nombre} />
+            <span className="absolute bottom-2 right-2 rounded-full bg-[#0c2550] text-white text-[11px] px-2.5 py-1 flex items-center gap-1 opacity-90"><ZoomIn size={13} />Ampliar</span></button> : <SinFoto />}
         </div>
         {fotos.length > 1 && <div className="flex gap-2 pt-3 overflow-x-auto">{fotos.map((f, i) => <button key={f.id} onClick={() => setIx(i)} className={`shrink-0 w-14 h-14 rounded-xl overflow-hidden border-2 bg-[#fff] ${i === ix ? 'border-orange' : 'border-transparent opacity-70'}`}><img src={fotoUrl(f.path)} className="w-full h-full object-cover" alt="" /></button>)}</div>}
       </div>
@@ -80,6 +83,12 @@ export function Ficha() {
 
         {disp && !libre && <div className="rounded-2xl bg-amber-50 text-amber-800 p-4 text-sm">{disp.estado === 'proxima' ? `Ahora están todas alquiladas o reservadas. Podés reservarla desde el ${fechaLib}.` : 'Todavía no la tenemos para alquilar. Tocá “Avisame cuando haya” y te escribimos apenas esté.'}
           {disp.estado === 'proxima' && <button disabled={espera} onClick={async () => { await supabase.rpc('pro_unirse_lista_espera', { p_modelo: id }); setEspera(true) }} className="mt-3 w-full rounded-xl border border-blue text-blue py-3 font-semibold disabled:opacity-60">{espera ? 'Te vamos a avisar' : 'Avisame cuando haya'}</button>}</div>}
+        {it.precio_venta != null && <a href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`Hola! Quiero consultar por la compra de: ${it.nombre} (código ${it.codigo}).`)}`} target="_blank" rel="noreferrer"
+          className="flex items-center gap-3 rounded-2xl border border-gray-200 px-4 py-3">
+          <ShoppingBag size={20} className="text-gray-400 shrink-0" />
+          <div className="flex-1 leading-tight"><div className="text-sm text-gray-600">¿Preferís comprarla?</div><div className="font-semibold">{money(it.precio_venta)}</div></div>
+          <span className="text-sm text-blue underline">Consultar</span>
+        </a>}
         <div className="text-xs text-gray-400 text-center">Código {it.codigo}</div>
       </div>
 
@@ -91,6 +100,13 @@ export function Ficha() {
             : <button onClick={() => setAbrir(true)} className="flex-1 rounded-xl bg-orange text-white py-3.5 text-base font-semibold active:bg-orange-dark">{disp?.estado === 'proxima' ? 'Reservar para cuando se libere' : 'Reservar'}</button>}
         </div>
       </div>
+      {visor && fotos[ix] && <div className="fixed inset-0 z-50 bg-[#020814] flex flex-col">
+        <div className="flex items-center justify-between px-4 py-3 pt-safe text-white text-sm"><span className="opacity-70">{zoom ? 'Arrastrá para moverte · tocá para alejar' : 'Tocá la foto para acercar'}</span><button onClick={() => setVisor(false)} aria-label="Cerrar" className="p-2 -mr-2"><X size={26} /></button></div>
+        <div className="flex-1 overflow-auto grid" style={{ touchAction: 'pan-x pan-y pinch-zoom' }}>
+          <img src={fotoUrl(fotos[ix].path)} onClick={() => setZoom(z => !z)} alt={it.nombre} className="m-auto bg-[#fff]" style={zoom ? { width: '260%', maxWidth: 'none' } : { width: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+        </div>
+        {fotos.length > 1 && <div className="flex gap-2 p-3 pb-safe overflow-x-auto justify-center">{fotos.map((f, i) => <button key={f.id} onClick={() => { setIx(i); setZoom(false) }} className={`shrink-0 w-14 h-14 rounded-xl overflow-hidden border-2 bg-[#fff] ${i === ix ? 'border-orange' : 'border-transparent opacity-60'}`}><img src={fotoUrl(f.path)} className="w-full h-full object-cover" alt="" /></button>)}</div>}
+      </div>}
       {abrir && <Reservar modeloId={it.id} nombre={it.nombre} foto={fotos[0] ? fotoUrl(fotos[0].path) : undefined} proxima={disp?.estado === 'proxima' ? disp.fecha : undefined} onClose={() => setAbrir(false)} onDone={cargarDisp} />}
     </div>
   )
