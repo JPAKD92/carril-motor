@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ChevronLeft, ImageOff } from 'lucide-react'
+import { ChevronLeft, ImageOff, Check, Clock, Tag, Car, Package } from 'lucide-react'
 import { supabase, fotoUrl, money } from '../lib/supabase'
 import { Reservar } from './Reservar'
 import { Casilleros, ProgresoTexto } from '../Casilleros'
@@ -32,46 +32,63 @@ export function Ficha() {
   }, [id])
   if (it === undefined) return <p className="p-8 text-center text-gray-400">Cargando…</p>
   if (it === null) return <p className="p-8 text-center text-gray-500">Esta herramienta ya no está disponible.</p>
+  const libre = disp?.estado === 'disponible'
+  const fechaLib = disp?.fecha ? new Date(disp.fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
   return (
-    <div>
-      <Link to="/" className="inline-flex items-center gap-1 text-blue font-medium px-4 py-3"><ChevronLeft size={20} />Herramientas</Link>
-      <div className="aspect-[4/3] bg-gray-100 grid place-items-center">
-        {fotos[ix] ? <img src={fotoUrl(fotos[ix].path)} className="w-full h-full object-cover" alt={it.nombre} /> : <ImageOff className="text-gray-300" size={40} />}
-      </div>
-      {fotos.length > 1 && <div className="flex gap-2 p-3 overflow-x-auto">{fotos.map((f, i) => <button key={f.id} onClick={() => setIx(i)} className={`shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 ${i === ix ? 'border-orange' : 'border-transparent'}`}><img src={fotoUrl(f.path)} className="w-full h-full object-cover" alt="" /></button>)}</div>}
-      <div className="p-4 space-y-5">
-        <div>
-          <div className="text-xs text-gray-500">{it.codigo}{it.marca ? ` · ${it.marca}` : ''}</div>
-          <h1 className="font-display text-2xl font-bold text-blue leading-tight">{it.nombre}</h1>
-          <div className="mt-2 font-display font-bold text-3xl text-orange">{it.tarifa_24h != null ? money(it.tarifa_24h) : '—'}<span className="text-sm font-sans font-normal text-gray-500"> cada 24 h · domingos y feriados no se cobran</span></div>
-          <p className="text-xs text-gray-500 mt-1">Si te pasás del horario de devolución se cobra otro día completo (24 h → 48 h → 72 h…).</p>
+    <div className="pb-24">
+      <Link to="/" className="inline-flex items-center gap-1 text-gray-500 text-sm font-medium px-4 py-3"><ChevronLeft size={18} />Herramientas</Link>
+      <div className="px-4">
+        <div className="rounded-3xl overflow-hidden bg-[#fff] aspect-[4/3] grid place-items-center shadow-lg">
+          {fotos[ix] ? <img src={fotoUrl(fotos[ix].path)} className="w-full h-full object-contain" alt={it.nombre} /> : <ImageOff className="text-gray-300" size={40} />}
         </div>
+        {fotos.length > 1 && <div className="flex gap-2 pt-3 overflow-x-auto">{fotos.map((f, i) => <button key={f.id} onClick={() => setIx(i)} className={`shrink-0 w-14 h-14 rounded-xl overflow-hidden border-2 bg-[#fff] ${i === ix ? 'border-orange' : 'border-transparent opacity-70'}`}><img src={fotoUrl(f.path)} className="w-full h-full object-cover" alt="" /></button>)}</div>}
+      </div>
+      <div className="p-4 space-y-4">
+        <div>
+          {disp && <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold mb-2 ${libre ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-800'}`}><span className="w-1.5 h-1.5 rounded-full bg-current" />{libre ? 'Disponible hoy' : disp.estado === 'proxima' ? `Se libera el ${fechaLib}` : 'No disponible'}</span>}
+          <h1 className="font-display text-3xl font-bold text-blue leading-none">{it.nombre}</h1>
+          {it.marca && <div className="text-sm text-gray-500 mt-1">{it.marca}</div>}
+        </div>
+
+        <div className="card-pro rounded-2xl p-4">
+          <div className="flex items-baseline gap-2"><span className="font-display font-bold text-4xl text-orange leading-none">{it.tarifa_24h != null ? money(it.tarifa_24h) : '—'}</span><span className="text-gray-600">por día</span></div>
+          <ul className="mt-3 space-y-1.5 text-sm text-gray-700">
+            <li className="flex gap-2"><Check size={16} className="text-green-600 shrink-0 mt-0.5" />Domingos y feriados no se cobran</li>
+            <li className="flex gap-2"><Clock size={16} className="text-gray-400 shrink-0 mt-0.5" />Cada día son 24 h desde que la retirás. Si te pasás, se cobra otro día.</li>
+          </ul>
+        </div>
+
         {prog && prog.requeridos > 0 && <div className="card-pro rounded-2xl p-4 space-y-3">
           <div className="text-xs font-semibold tracking-wider text-gray-400 uppercase text-center">Alquilá y equipate</div>
           <Casilleros hechos={prog.completados} total={prog.requeridos} />
           <ProgresoTexto hechos={prog.completados} total={prog.requeridos} />
           <Link to="/beneficios" className="block text-center text-xs text-gray-500 underline">Cómo funciona</Link>
         </div>}
-        {promos.map(p => <div key={p.id} className="rounded-xl border border-orange/40 bg-orange/5 p-3 text-sm"><div className="font-semibold text-orange-dark">{p.nombre}</div>
-          <div className="text-gray-700">{p.tipo === 'gratis' ? 'Alquiler gratis' : p.tipo === 'pct' ? `${p.valor}% de descuento` : p.tipo === 'fijo' ? `${money(p.valor ?? 0)} de descuento` : `${p.valor} día(s) gratis`}{p.condicion_texto ? ` ${p.condicion_texto}` : ''}.{p.hasta ? ` Hasta el ${new Date(p.hasta + 'T12:00:00').toLocaleDateString('es-AR')}.` : ''}</div>
-          <div className="text-xs text-gray-500 mt-1">También podés alquilarla sin comprar: se cobra la tarifa normal.</div></div>)}
-        {it.descripcion && <p className="text-gray-700 whitespace-pre-line">{it.descripcion}</p>}
-        {apps.length > 0 && <section><h2 className="font-semibold mb-2">Aplicaciones</h2><ul className="space-y-1">{apps.map(a => <li key={a.id} className="text-sm bg-white border border-gray-200 rounded-lg px-3 py-2">{[a.marca_vehiculo, a.modelo_vehiculo, a.motor, a.anios].filter(Boolean).join(' · ')}</li>)}</ul></section>}
-        {comps.length > 0 && <section><h2 className="font-semibold mb-2">Qué incluye</h2><ul className="space-y-1">{comps.map(c => <li key={c.id} className="text-sm text-gray-700">{c.cantidad}× {c.nombre}</li>)}</ul></section>}
-        {disp && <Disp d={disp} />}
-        <button onClick={() => setAbrir(true)} className="w-full rounded-xl bg-orange text-white py-4 text-base font-semibold active:bg-orange-dark">{disp?.estado === 'proxima' ? 'Reservar para cuando se libere' : 'Reservar'}</button>
-        {disp && (disp.estado === 'no_disponible' || disp.estado === 'proxima') && (
-          <button disabled={espera} onClick={async () => { await supabase.rpc('pro_unirse_lista_espera', { p_modelo: id }); setEspera(true) }} className="w-full rounded-xl border border-blue text-blue py-3.5 font-semibold disabled:opacity-60">{espera ? 'Te vamos a avisar' : 'Avisame cuando haya'}</button>)}
+
+        {promos.map(p => <div key={p.id} className="rounded-2xl border border-orange/40 bg-orange/5 p-4 text-sm"><div className="font-semibold text-orange-dark flex items-center gap-1.5"><Tag size={15} />{p.nombre}</div>
+          <div className="text-gray-700 mt-1">{p.tipo === 'gratis' ? 'Alquiler gratis' : p.tipo === 'pct' ? `${p.valor}% de descuento` : p.tipo === 'fijo' ? `${money(p.valor ?? 0)} de descuento` : `${p.valor} día(s) gratis`}{p.condicion_texto ? ` ${p.condicion_texto}` : ''}.{p.hasta ? ` Hasta el ${new Date(p.hasta + 'T12:00:00').toLocaleDateString('es-AR')}.` : ''}</div>
+          <div className="text-xs text-gray-500 mt-1">Si no comprás, la alquilás igual al precio normal.</div></div>)}
+
+        {(it.descripcion || apps.length > 0 || comps.length > 0) && <div className="card-pro rounded-2xl divide-y divide-gray-200">
+          {it.descripcion && <div className="p-4"><p className="text-gray-700 text-[15px] leading-relaxed whitespace-pre-line">{it.descripcion}</p></div>}
+          {apps.length > 0 && <div className="p-4"><h2 className="text-xs font-semibold tracking-wider text-gray-400 uppercase mb-2 flex items-center gap-1.5"><Car size={14} />Sirve para</h2>
+            <div className="flex flex-wrap gap-2">{apps.map(a => <span key={a.id} className="text-sm bg-gray-100 rounded-full px-3 py-1.5">{[a.marca_vehiculo, a.modelo_vehiculo, a.motor, a.anios].filter(Boolean).join(' · ')}</span>)}</div></div>}
+          {comps.length > 0 && <div className="p-4"><h2 className="text-xs font-semibold tracking-wider text-gray-400 uppercase mb-2 flex items-center gap-1.5"><Package size={14} />Qué trae</h2>
+            <ul className="space-y-1.5">{comps.map(c => <li key={c.id} className="text-sm text-gray-700 flex gap-2"><span className="text-orange font-semibold w-7 shrink-0">{c.cantidad}×</span>{c.nombre}</li>)}</ul></div>}
+        </div>}
+
+        {disp && !libre && <div className="rounded-2xl bg-amber-50 text-amber-800 p-4 text-sm">{disp.estado === 'proxima' ? `Ahora están todas alquiladas o reservadas. Podés reservarla desde el ${fechaLib}.` : 'No tiene fecha de liberación cercana.'}
+          <button disabled={espera} onClick={async () => { await supabase.rpc('pro_unirse_lista_espera', { p_modelo: id }); setEspera(true) }} className="mt-3 w-full rounded-xl border border-blue text-blue py-3 font-semibold disabled:opacity-60">{espera ? 'Te vamos a avisar' : 'Avisame cuando haya'}</button></div>}
+        <div className="text-xs text-gray-400 text-center">Código {it.codigo}</div>
+      </div>
+
+      <div className="barra fixed inset-x-0 z-10 border-t" style={{ bottom: 'calc(3.55rem + env(safe-area-inset-bottom))' }}>
+        <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-2.5">
+          <div className="leading-tight"><div className="font-display font-bold text-xl text-orange">{it.tarifa_24h != null ? money(it.tarifa_24h) : '—'}</div><div className="text-[11px] text-gray-500">por día</div></div>
+          <button onClick={() => setAbrir(true)} className="flex-1 rounded-xl bg-orange text-white py-3.5 text-base font-semibold active:bg-orange-dark">{disp?.estado === 'proxima' ? 'Reservar para cuando se libere' : 'Reservar'}</button>
+        </div>
       </div>
       {abrir && <Reservar modeloId={it.id} nombre={it.nombre} foto={fotos[0] ? fotoUrl(fotos[0].path) : undefined} proxima={disp?.estado === 'proxima' ? disp.fecha : undefined} onClose={() => setAbrir(false)} onDone={cargarDisp} />}
     </div>
   )
-}
-
-function Disp({ d }: { d: { estado: string; fecha?: string } }) {
-  const f = d.fecha ? new Date(d.fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
-  const t = d.estado === 'disponible' ? ['bg-green-50 text-green-800', 'Disponible', 'Podés reservarla y retirarla hoy mismo.']
-    : d.estado === 'proxima' ? ['bg-amber-50 text-amber-800', `No disponible · se libera el ${f}`, 'Ahora están todas alquiladas o reservadas. Podés reservarla desde ese día.']
-    : ['bg-gray-100 text-gray-700', 'No disponible', 'No tiene fecha de liberación cercana. Tocá “Avisame cuando haya”.']
-  return <div className={`rounded-xl px-4 py-3 ${t[0]}`}><div className="font-semibold">{t[1]}</div><div className="text-sm opacity-90">{t[2]}</div></div>
 }
