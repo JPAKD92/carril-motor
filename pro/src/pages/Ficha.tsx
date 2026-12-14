@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ChevronLeft, ImageOff, Check, Clock, Tag, Car, Package } from 'lucide-react'
+import { ChevronLeft, Check, Clock, Tag, Car, Package } from 'lucide-react'
 import { supabase, fotoUrl, money } from '../lib/supabase'
 import { Reservar } from './Reservar'
+import { SinFoto } from '../SinFoto'
 import { Casilleros, ProgresoTexto } from '../Casilleros'
 
 interface Item { id: string; codigo: string; nombre: string; marca: string | null; descripcion: string | null; tarifa_24h: number | null }
@@ -38,8 +39,8 @@ export function Ficha() {
     <div className="pb-24">
       <Link to="/" className="inline-flex items-center gap-1 text-gray-500 text-sm font-medium px-4 py-3"><ChevronLeft size={18} />Herramientas</Link>
       <div className="px-4">
-        <div className="rounded-3xl overflow-hidden bg-[#fff] aspect-[4/3] grid place-items-center shadow-lg">
-          {fotos[ix] ? <img src={fotoUrl(fotos[ix].path)} className="w-full h-full object-contain" alt={it.nombre} /> : <ImageOff className="text-gray-300" size={40} />}
+        <div className="relative rounded-3xl overflow-hidden bg-[#fff] aspect-[4/3] grid place-items-center shadow-lg">
+          {fotos[ix] ? <img src={fotoUrl(fotos[ix].path)} className="w-full h-full object-contain" alt={it.nombre} /> : <SinFoto />}
         </div>
         {fotos.length > 1 && <div className="flex gap-2 pt-3 overflow-x-auto">{fotos.map((f, i) => <button key={f.id} onClick={() => setIx(i)} className={`shrink-0 w-14 h-14 rounded-xl overflow-hidden border-2 bg-[#fff] ${i === ix ? 'border-orange' : 'border-transparent opacity-70'}`}><img src={fotoUrl(f.path)} className="w-full h-full object-cover" alt="" /></button>)}</div>}
       </div>
@@ -77,15 +78,17 @@ export function Ficha() {
             <ul className="space-y-1.5">{comps.map(c => <li key={c.id} className="text-sm text-gray-700 flex gap-2"><span className="text-orange font-semibold w-7 shrink-0">{c.cantidad}×</span>{c.nombre}</li>)}</ul></div>}
         </div>}
 
-        {disp && !libre && <div className="rounded-2xl bg-amber-50 text-amber-800 p-4 text-sm">{disp.estado === 'proxima' ? `Ahora están todas alquiladas o reservadas. Podés reservarla desde el ${fechaLib}.` : 'No tiene fecha de liberación cercana.'}
-          <button disabled={espera} onClick={async () => { await supabase.rpc('pro_unirse_lista_espera', { p_modelo: id }); setEspera(true) }} className="mt-3 w-full rounded-xl border border-blue text-blue py-3 font-semibold disabled:opacity-60">{espera ? 'Te vamos a avisar' : 'Avisame cuando haya'}</button></div>}
+        {disp && !libre && <div className="rounded-2xl bg-amber-50 text-amber-800 p-4 text-sm">{disp.estado === 'proxima' ? `Ahora están todas alquiladas o reservadas. Podés reservarla desde el ${fechaLib}.` : 'Todavía no la tenemos para alquilar. Tocá “Avisame cuando haya” y te escribimos apenas esté.'}
+          {disp.estado === 'proxima' && <button disabled={espera} onClick={async () => { await supabase.rpc('pro_unirse_lista_espera', { p_modelo: id }); setEspera(true) }} className="mt-3 w-full rounded-xl border border-blue text-blue py-3 font-semibold disabled:opacity-60">{espera ? 'Te vamos a avisar' : 'Avisame cuando haya'}</button>}</div>}
         <div className="text-xs text-gray-400 text-center">Código {it.codigo}</div>
       </div>
 
       <div className="barra fixed inset-x-0 z-10 border-t" style={{ bottom: 'calc(3.55rem + env(safe-area-inset-bottom))' }}>
         <div className="max-w-2xl mx-auto flex items-center gap-3 px-4 py-2.5">
           <div className="leading-tight"><div className="font-display font-bold text-xl text-orange">{it.tarifa_24h != null ? money(it.tarifa_24h) : '—'}</div><div className="text-[11px] text-gray-500">por día</div></div>
-          <button onClick={() => setAbrir(true)} className="flex-1 rounded-xl bg-orange text-white py-3.5 text-base font-semibold active:bg-orange-dark">{disp?.estado === 'proxima' ? 'Reservar para cuando se libere' : 'Reservar'}</button>
+          {disp?.estado === 'no_disponible'
+            ? <button disabled={espera} onClick={async () => { await supabase.rpc('pro_unirse_lista_espera', { p_modelo: id }); setEspera(true) }} className="flex-1 rounded-xl bg-blue text-white py-3.5 text-base font-semibold disabled:opacity-60">{espera ? 'Te vamos a avisar' : 'Avisame cuando haya'}</button>
+            : <button onClick={() => setAbrir(true)} className="flex-1 rounded-xl bg-orange text-white py-3.5 text-base font-semibold active:bg-orange-dark">{disp?.estado === 'proxima' ? 'Reservar para cuando se libere' : 'Reservar'}</button>}
         </div>
       </div>
       {abrir && <Reservar modeloId={it.id} nombre={it.nombre} foto={fotos[0] ? fotoUrl(fotos[0].path) : undefined} proxima={disp?.estado === 'proxima' ? disp.fecha : undefined} onClose={() => setAbrir(false)} onDone={cargarDisp} />}

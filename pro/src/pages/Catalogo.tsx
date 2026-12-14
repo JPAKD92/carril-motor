@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, ImageOff } from 'lucide-react'
+import { Search } from 'lucide-react'
+import { SinFoto } from '../SinFoto'
 import { supabase, fotoUrl, money } from '../lib/supabase'
 import { useAuth } from '../Auth'
 import { Casilleros } from '../Casilleros'
@@ -16,6 +17,7 @@ export function Catalogo() {
   useEffect(() => { supabase.rpc('pro_disponibilidades').then(r => setDisp((r.data ?? {}) as Record<string, { estado: string; fecha?: string }>)) }, [])
   useEffect(() => { supabase.from('pro_catalogo').select('*').order('nombre').then(r => setItems((r.data ?? []) as Item[])) }, [])
   const f = (items ?? []).filter(i => (i.nombre + ' ' + i.codigo + ' ' + (i.marca ?? '') + ' ' + (i.categoria ?? '')).toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => Number(disp[b.id]?.estado === 'disponible') - Number(disp[a.id]?.estado === 'disponible') || Number(disp[b.id]?.estado === 'proxima') - Number(disp[a.id]?.estado === 'proxima'))
   return (
     <div className="p-4 space-y-4">
       <div>
@@ -32,7 +34,7 @@ export function Catalogo() {
         {f.map(i => (
           <Link key={i.id} to={`/herramienta/${i.id}`} className="card-pro rounded-2xl overflow-hidden active:scale-[.98] transition-transform">
             <div className="relative aspect-[4/3] bg-gray-100 grid place-items-center overflow-hidden">
-              {i.foto_portada ? <img src={fotoUrl(i.foto_portada)} loading="lazy" className="absolute inset-0 w-full h-full object-cover" alt="" /> : <ImageOff className="text-gray-300" />}
+              {i.foto_portada ? <img src={fotoUrl(i.foto_portada)} loading="lazy" className="absolute inset-0 w-full h-full object-cover" alt="" /> : <SinFoto chico />}
             </div>
             <div className="p-3">
               <div className="font-semibold text-sm leading-snug line-clamp-2 min-h-10">{i.nombre}</div>
