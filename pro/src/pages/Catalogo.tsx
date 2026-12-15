@@ -5,11 +5,14 @@ import { SinFoto } from '../SinFoto'
 import { supabase, fotoUrl, money } from '../lib/supabase'
 import { useAuth } from '../Auth'
 import { Casilleros } from '../Casilleros'
+import { RemeraCard, usePremio } from '../Remera'
 
 interface Item { id: string; codigo: string; nombre: string; marca: string | null; categoria: string | null; tarifa_24h: number | null; foto_portada: string | null }
 
 export function Catalogo() {
   const { cuenta } = useAuth()
+  const { premio, setPremio } = usePremio()
+  const verRemera = !!premio && (premio.activo || !!premio.estado)
   const [items, setItems] = useState<Item[] | null>(null)
   const [q, setQ] = useState(''); const [disp, setDisp] = useState<Record<string, { estado: string; fecha?: string }>>({})
   const [prog, setProg] = useState<Record<string, { completados: number; requeridos: number }>>({})
@@ -29,8 +32,9 @@ export function Catalogo() {
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscá por motor, marca o código" className="w-full rounded-xl border border-gray-300 bg-white pl-10 pr-4 py-3.5 text-base outline-none focus:border-blue" />
       </div>
       {items === null && <p className="text-center text-gray-400 py-10">Cargando…</p>}
-      {items && f.length === 0 && <p className="text-center text-gray-500 py-10">{items.length === 0 ? 'Muy pronto vas a ver acá las herramientas disponibles.' : 'No encontramos nada con esa búsqueda.'}</p>}
+      {items && f.length === 0 && !(verRemera && !q) && <p className="text-center text-gray-500 py-10">{items.length === 0 ? 'Muy pronto vas a ver acá las herramientas disponibles.' : 'No encontramos nada con esa búsqueda.'}</p>}
       <div className="grid grid-cols-2 gap-3">
+        {verRemera && !q && !premio!.estado && <RemeraCard premio={premio!} onChange={setPremio} />}
         {f.map(i => (
           <Link key={i.id} to={`/herramienta/${i.id}`} className="card-pro rounded-2xl overflow-hidden active:scale-[.98] transition-transform">
             <div className="relative aspect-[4/3] bg-gray-100 grid place-items-center overflow-hidden">
@@ -44,6 +48,7 @@ export function Catalogo() {
             </div>
           </Link>
         ))}
+        {verRemera && !q && !!premio!.estado && <RemeraCard premio={premio!} onChange={setPremio} />}
       </div>
     </div>
   )
