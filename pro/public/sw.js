@@ -1,6 +1,6 @@
 // Service worker mínimo: instalable + shell offline. Los datos siempre van a la red.
-const CACHE = 'carril-pro-v6'
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/logo.png', '/logo-claro.png', '/icon-512.png?v=5']))); self.skipWaiting() })
+const CACHE = 'carril-pro-v7'
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/logo.png', '/logo-claro.png', '/icon-512.png?v=6']))); self.skipWaiting() })
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim() })
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url)

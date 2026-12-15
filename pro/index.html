@@ -8,26 +8,24 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Carril PRO" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icon-192.png?v=5" />
-    <link rel="apple-touch-icon" href="/icon-192.png?v=5" />
+    <link rel="icon" href="/icon-192.png?v=6" />
+    <link rel="apple-touch-icon" href="/icon-192.png?v=6" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" />
     <title>Carril Motor PRO</title>
   </head>
   <body style="background:#0c2550">
-    <div id="splash">
-      <img class="ficha" src="/icon-512.png?v=5" alt="" />
-      <div class="halo"></div><div class="aro"></div><div class="aro dos"></div>
+    <div id="splash"><div class="halo"></div>
+      <img class="ficha" src="/icon-512.png?v=6" alt="" />
       <div class="sp">
         <div class="logo"><img src="/logo-claro.png" alt="Carril Motor" /><span class="brillo"></span></div>
-        <div class="pro"><i></i><span>P</span><span>R</span><span>O</span><i></i></div>
+        <div class="pro">PRO</div>
         <div class="lema">Una extensión de tu taller</div>
-        <div class="carga"><b></b></div>
       </div></div>
     <script>
       // la animación se ve una vez por apertura de la app, no en cada recarga
-      (function () { var s = document.getElementById('splash'); try { if (sessionStorage.getItem('splash')) { s.remove(); return } sessionStorage.setItem('splash', '1') } catch (e) {} setTimeout(function () { s.remove() }, 3300) })()
+      (function () { var s = document.getElementById('splash'); try { if (sessionStorage.getItem('splash')) { s.remove(); return } sessionStorage.setItem('splash', '1') } catch (e) {} setTimeout(function () { s.remove() }, 2600) })()
     </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
