@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ChevronLeft, X, ZoomIn, ShoppingBag, Check, Clock, Tag, Car, Package } from 'lucide-react'
+import { ChevronLeft, X, ZoomIn, ShoppingBag, Check, Clock, Tag, Car, Package, Wrench, FileText } from 'lucide-react'
 import { supabase, fotoUrl, money } from '../lib/supabase'
 import { Reservar } from './Reservar'
 import { SinFoto } from '../SinFoto'
 import { Casilleros, ProgresoTexto } from '../Casilleros'
 
-interface Item { id: string; codigo: string; nombre: string; marca: string | null; descripcion: string | null; tarifa_24h: number | null; precio_venta: number | null }
+interface Item { id: string; codigo: string; nombre: string; marca: string | null; descripcion: string | null; tarifa_24h: number | null; precio_venta: number | null; guia_texto: string | null; guia_url: string | null }
 const WHATSAPP = '5491123364253'
 interface Foto { id: string; path: string; portada: boolean }
 interface App { id: string; marca_vehiculo: string | null; modelo_vehiculo: string | null; motor: string | null; anios: string | null }
@@ -39,7 +39,7 @@ export function Ficha() {
   const fechaLib = disp?.fecha ? new Date(disp.fecha + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''
   return (
     <div className="pb-24">
-      <Link to="/" className="inline-flex items-center gap-1 text-gray-500 text-sm font-medium px-4 py-3"><ChevronLeft size={18} />Herramientas</Link>
+      <Link to="/alquiler" className="inline-flex items-center gap-1 text-gray-500 text-sm font-medium px-4 py-3"><ChevronLeft size={18} />Alquiler</Link>
       <div className="px-4">
         <div className="relative rounded-3xl overflow-hidden bg-[#fff] aspect-[4/3] grid place-items-center shadow-lg">
           {fotos[ix] ? <button onClick={() => { setZoom(false); setVisor(true) }} className="w-full h-full" aria-label="Ampliar foto"><img src={fotoUrl(fotos[ix].path)} className="w-full h-full object-contain" alt={it.nombre} />
@@ -79,6 +79,13 @@ export function Ficha() {
             <div className="flex flex-wrap gap-2">{apps.map(a => <span key={a.id} className="text-sm bg-gray-100 rounded-full px-3 py-1.5">{[a.marca_vehiculo, a.modelo_vehiculo, a.motor, a.anios].filter(Boolean).join(' · ')}</span>)}</div></div>}
           {comps.length > 0 && <div className="p-4"><h2 className="text-xs font-semibold tracking-wider text-gray-400 uppercase mb-2 flex items-center gap-1.5"><Package size={14} />Qué trae</h2>
             <ul className="space-y-1.5">{comps.map(c => <li key={c.id} className="text-sm text-gray-700 flex gap-2"><span className="text-orange font-semibold w-7 shrink-0">{c.cantidad}×</span>{c.nombre}</li>)}</ul></div>}
+        </div>}
+
+        {(it.guia_texto || it.guia_url) && <div className="card-pro rounded-2xl p-4">
+          <h2 className="text-xs font-semibold tracking-wider text-gray-400 uppercase mb-2 flex items-center gap-1.5"><Wrench size={14} />Cómo se hace la puesta a punto</h2>
+          {it.guia_texto && <p className="text-gray-700 text-[15px] leading-relaxed whitespace-pre-line">{it.guia_texto}</p>}
+          {it.guia_url && <a href={it.guia_url} target="_blank" rel="noreferrer" className={`flex items-center justify-center gap-2 rounded-xl border border-blue text-blue font-semibold py-3 ${it.guia_texto ? 'mt-3' : ''}`}><FileText size={18} />Ver el instructivo</a>}
+          <p className="text-xs text-gray-500 mt-3">Es una guía. Ante la duda, seguí el manual del fabricante del vehículo.</p>
         </div>}
 
         {disp && !libre && <div className="rounded-2xl bg-amber-50 text-amber-800 p-4 text-sm">{disp.estado === 'proxima' ? `Ahora están todas alquiladas o reservadas. Podés reservarla desde el ${fechaLib}.` : 'Todavía no la tenemos para alquilar. Tocá “Avisame cuando haya” y te escribimos apenas esté.'}

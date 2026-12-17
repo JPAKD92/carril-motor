@@ -1,10 +1,12 @@
 import { BrowserRouter, Routes, Route, Navigate, NavLink, Outlet } from 'react-router-dom'
 import { useEffect, useState } from 'react'
-import { Wrench, UserRound, CalendarClock, Gift } from 'lucide-react'
+import { House, UserRound, CalendarClock, Gift } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { AuthProvider, useAuth } from './Auth'
 import { Login } from './pages/Login'
 import { Catalogo } from './pages/Catalogo'
+import { Home } from './pages/Home'
+import { Venta } from './pages/Venta'
 import { Ficha } from './pages/Ficha'
 import { MisAlquileres } from './pages/MisAlquileres'
 import { Cuenta } from './pages/Cuenta'
@@ -43,7 +45,7 @@ function Shell() {
       <main className="flex-1 w-full max-w-2xl mx-auto pb-24"><Outlet /></main>
       <nav className="barra fixed bottom-0 inset-x-0 border-t pb-safe z-20">
         <div className="max-w-2xl mx-auto flex">
-          <NavLink to="/" end className={tab}><Wrench size={22} />Herramientas</NavLink>
+          <NavLink to="/" end className={tab}><House size={22} />Inicio</NavLink>
           <NavLink to="/alquileres" className={tab}><CalendarClock size={22} />Mis alquileres</NavLink>
           {hayBenef && <NavLink to="/beneficios" className={tab}><span className="relative"><Gift size={22} />{sinLeer > 0 && <span className="absolute -top-1 -right-2 bg-orange text-white rounded-full text-[10px] min-w-4 h-4 px-1 grid place-items-center">{sinLeer}</span>}</span>Beneficios</NavLink>}
           <NavLink to="/cuenta" className={tab}><UserRound size={22} />Mi cuenta</NavLink>
@@ -60,7 +62,9 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route element={<Shell />}>
-            <Route index element={<Catalogo />} />
+            <Route index element={<Home />} />
+            <Route path="alquiler" element={<Catalogo />} />
+            <Route path="venta" element={<Venta />} />
             <Route path="herramienta/:id" element={<Ficha />} />
             <Route path="alquileres" element={<MisAlquileres />} />
             <Route path="beneficios" element={<Beneficios />} />
