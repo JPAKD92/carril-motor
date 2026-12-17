@@ -5,7 +5,10 @@ import { SinFoto } from '../SinFoto'
 import { supabase, fotoUrl, money } from '../lib/supabase'
 import { Casilleros } from '../Casilleros'
 
-interface Item { id: string; codigo: string; nombre: string; marca: string | null; categoria: string | null; tarifa_24h: number | null; foto_portada: string | null }
+interface Item { id: string; codigo: string; nombre: string; marca: string | null; categoria: string | null; tarifa_24h: number | null; foto_portada: string | null ; vehiculos: string | null }
+
+/** minúsculas y sin acentos, para que "megane" encuentre "Mégane" */
+const sinAcentos = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 export function Catalogo() {
   const [items, setItems] = useState<Item[] | null>(null)
@@ -14,7 +17,7 @@ export function Catalogo() {
   useEffect(() => { supabase.from('pro_mi_progreso').select('modelo_id,completados,requeridos').eq('modalidad', 'contador').then(r => setProg(Object.fromEntries(((r.data ?? []) as { modelo_id: string; completados: number; requeridos: number }[]).filter(x => x.requeridos > 0).map(x => [x.modelo_id, x])))) }, [])
   useEffect(() => { supabase.rpc('pro_disponibilidades').then(r => setDisp((r.data ?? {}) as Record<string, { estado: string; fecha?: string }>)) }, [])
   useEffect(() => { supabase.from('pro_catalogo').select('*').order('nombre').then(r => setItems((r.data ?? []) as Item[])) }, [])
-  const f = (items ?? []).filter(i => (i.nombre + ' ' + i.codigo + ' ' + (i.marca ?? '') + ' ' + (i.categoria ?? '')).toLowerCase().includes(q.toLowerCase()))
+  const f = (items ?? []).filter(i => sinAcentos(q).split(/\s+/).filter(Boolean).every(t => sinAcentos(i.nombre + ' ' + i.codigo + ' ' + (i.marca ?? '') + ' ' + (i.categoria ?? '') + ' ' + (i.vehiculos ?? '')).includes(t)))
     .sort((a, b) => Number(disp[b.id]?.estado === 'disponible') - Number(disp[a.id]?.estado === 'disponible') || Number(disp[b.id]?.estado === 'proxima') - Number(disp[a.id]?.estado === 'proxima'))
   return (
     <div className="pb-4">
@@ -23,7 +26,7 @@ export function Catalogo() {
       <h1 className="font-display text-3xl font-bold text-blue leading-tight">Alquiler de herramientas</h1>
       <div className="relative">
         <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscá por motor, marca o código" className="w-full rounded-xl border border-gray-300 bg-white pl-10 pr-4 py-3.5 text-base outline-none focus:border-blue" />
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscá por auto, motor o código" className="w-full rounded-xl border border-gray-300 bg-white pl-10 pr-4 py-3.5 text-base outline-none focus:border-blue" />
       </div>
       {items === null && <p className="text-center text-gray-400 py-10">Cargando…</p>}
       {items && f.length === 0 && <p className="text-center text-gray-500 py-10">{items.length === 0 ? 'Muy pronto vas a ver acá las herramientas disponibles.' : 'No encontramos nada con esa búsqueda.'}</p>}
