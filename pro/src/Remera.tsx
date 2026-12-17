@@ -13,9 +13,24 @@ export function usePremio() {
 }
 
 /** Tarjeta de la remera, con el mismo formato que una herramienta. Canjeada queda en gris. */
-export function RemeraCard({ premio, onChange }: { premio: Premio; onChange: (p: Premio) => void }) {
+export function RemeraCard({ premio, onChange, banda }: { premio: Premio; onChange: (p: Premio) => void; banda?: boolean }) {
   const [abrir, setAbrir] = useState(false)
   const canjeada = !!premio.estado
+  // franja ancha para el inicio: foto a la izquierda, texto y botón a la derecha
+  if (banda) return <>
+    <button onClick={() => !canjeada && setAbrir(true)} disabled={canjeada}
+      className={`card-pro rounded-2xl overflow-hidden text-left w-full flex items-stretch transition-transform ${canjeada ? 'opacity-60' : 'active:scale-[.99] ring-2 ring-orange'}`}>
+      <div className="relative w-28 shrink-0 bg-[#fff]"><img src="/remera-frente.jpg" alt="Remera Carril Motor" className={`absolute inset-0 w-full h-full object-contain ${canjeada ? 'grayscale' : ''}`} /></div>
+      <div className="p-3 flex-1 min-w-0">
+        {!canjeada && <div className="text-[11px] font-semibold text-orange uppercase tracking-wider flex items-center gap-1"><Gift size={12} />Regalo de bienvenida</div>}
+        <div className="font-display font-bold text-lg leading-tight">Remera Carril Motor</div>
+        {canjeada
+          ? <div className="mt-1 text-xs text-gray-500 flex items-start gap-1"><Check size={14} className="shrink-0 mt-px" />{premio.estado === 'entregado' ? 'Ya la retiraste' : `Canjeada · talle ${premio.talle}. Retirala en el local.`}</div>
+          : <div className="mt-2 inline-block rounded-xl bg-orange text-white px-5 py-2 text-sm font-semibold">Canjear</div>}
+      </div>
+    </button>
+    {abrir && <Canje onClose={() => setAbrir(false)} onDone={p => { onChange(p); setAbrir(false) }} />}
+  </>
   return <>
     <button onClick={() => !canjeada && setAbrir(true)} disabled={canjeada}
       className={`card-pro rounded-2xl overflow-hidden text-left transition-transform ${canjeada ? 'opacity-60' : 'active:scale-[.98] ring-2 ring-orange'}`}>

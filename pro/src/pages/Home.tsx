@@ -24,12 +24,12 @@ export function Home() {
         <h1 className="font-display text-3xl font-bold text-blue leading-tight">Hola, {cuenta?.nombre.split(' ')[0]}</h1>
         <p className="text-gray-500 text-sm">{cuenta?.taller}{cuenta?.categoria ? ` · ${cuenta.categoria}` : ''}</p>
       </div>
+      {verRemera && !premio!.estado && <RemeraCard banda premio={premio!} onChange={setPremio} />}
       <div className="grid grid-cols-2 gap-3">
-        {verRemera && !premio!.estado && <RemeraCard premio={premio!} onChange={setPremio} />}
         <Acceso to="/alquiler" foto={alq.foto} icono={<CalendarClock size={40} />} titulo="Alquiler de herramientas" detalle={alq.n > 0 ? `${alq.n} para reservar por día` : 'Reservá por día'} />
         <Acceso to="/venta" foto={ven.foto} icono={<ShoppingBag size={40} />} titulo="Venta de herramientas" detalle={ven.n > 0 ? `${ven.n} para tener la tuya` : 'Muy pronto'} />
-        {verRemera && !!premio!.estado && <RemeraCard premio={premio!} onChange={setPremio} />}
       </div>
+      {verRemera && !!premio!.estado && <RemeraCard banda premio={premio!} onChange={setPremio} />}
     </div>
   )
 }
