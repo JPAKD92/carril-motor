@@ -369,6 +369,7 @@ setTimeout(function () { siguienteDato(); setInterval(siguienteDato, SEG_DATO * 
 
 // ---------- video de YouTube con marco ----------
 var videoCargado = null, estadoVideo = 'sin video', videoCargadoHora = 0, empujones = 0;
+var quietoDesde = 0, ultimaRecargaVideo = 0, recargasVideo = 0;
 var ESTADOS_YT = { '-1': 'sin empezar', 0: 'terminado', 1: 'reproduciendo', 2: 'pausado', 3: 'cargando', 5: 'listo' };
 window.addEventListener('message', function (ev) {
   if (!/^https:\/\/([\w-]+\.)*youtube(-nocookie)?\.com$/.test(ev.origin || '')) return;
@@ -390,11 +391,18 @@ function ajustarSonidoVideo() {
   // OJO, comprobado en la tele del mostrador (Chromecast viejo): el video SE ESCUCHA cargado mudo y con "mute".
   // En cualquier otra pantalla esa combinacion lo deja mudo de verdad, que es lo que se quiere ahi.
   comandoVideo('mute'); comandoVideo('setVolume', [0]);
-  // si a los 8 s sigue sin arrancar (pasa en la tele vieja), se le pide que arranque; a los 30 s se recarga entero
+  // Vigia: si el video queda QUIETO (sin empezar / pausado) se le pide que arranque; recargarlo entero es
+  // el ultimo recurso: solo si estuvo quieto 60 s seguidos y como mucho una vez cada 5 min.
+  // (Antes medía desde que se cargó el video: cualquier frenada de un vivo lo recargaba al toque y se trababa.)
   var quieto = /^(sin empezar|reproductor listo|página del video|cargando la página|pausado)/.test(estadoVideo);
-  var espera = Date.now() - videoCargadoHora;
-  if (quieto && espera > 8000 && empujones < 4) { empujones++; comandoVideo('playVideo'); }
-  else if (quieto && espera > 30000) { videoCargado = null; aplicarVideo(); }
+  if (!quieto) { quietoDesde = 0; empujones = 0; return; }
+  if (!quietoDesde) quietoDesde = Date.now();
+  var quietoHace = Date.now() - quietoDesde;
+  if (quietoHace > 8000 && empujones < 4) { empujones++; comandoVideo('playVideo'); escucharVideo(); }
+  else if (quietoHace > 60000 && Date.now() - ultimaRecargaVideo > 5 * 60000) {
+    ultimaRecargaVideo = Date.now(); recargasVideo++;
+    videoCargado = null; aplicarVideo();
+  }
 }
 function aplicarVideo() {
   var activo = hayVideo(), f = document.getElementById('videoFrame');
@@ -408,7 +416,7 @@ function aplicarVideo() {
   escucharVideo();
   var clave = est.video_id + '|' + (est.video_vez || 0);
   if (videoCargado !== clave) {
-    videoCargadoHora = Date.now(); empujones = 0; videoCargado = clave;
+    videoCargadoHora = Date.now(); empujones = 0; quietoDesde = 0; videoCargado = clave;
     var id = est.video_id;
     f.src = 'https://www.youtube.com/embed/' + id + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1' +
             '&enablejsapi=1&loop=1&playlist=' + id + '&origin=' + encodeURIComponent(location.origin);
@@ -417,7 +425,7 @@ function aplicarVideo() {
   }
   ajustarSonidoVideo();
 }
-setInterval(function () { if (hayVideo() && !ruletaTemporal) ajustarSonidoVideo(); }, 3000);
+setInterval(function () { if (hayVideo() && !ruletaTemporal) { escucharVideo(); ajustarSonidoVideo(); } }, 3000);
 
 // ---------- dolar ----------
 var dolarDibujado = '';
@@ -682,7 +690,7 @@ function latir() {
   if (!ES_TELE) return;
   pedir('POST', '/rest/v1/rpc/tv_latir', { d: {
     audio: estadoAudio + ' · vol=' + audio.volume.toFixed(2) + ' t=' + Math.round(audio.currentTime) + (estadoRuleta ? ' · ' + estadoRuleta : ''),
-    video: estadoVideo, pantalla: innerWidth + 'x' + innerHeight, avisos: ws && ws.readyState === 1 ? 'conectado' : 'sin conexión',
+    video: estadoVideo + (recargasVideo ? ' · recargas del video: ' + recargasVideo : ''), pantalla: innerWidth + 'x' + innerHeight, avisos: ws && ws.readyState === 1 ? 'conectado' : 'sin conexión',
     productos: enProductos ? 'mostrando' : '' } });
 }
 setTimeout(latir, 5000); setInterval(latir, 30000);
