@@ -86,7 +86,7 @@ export function TV() {
   const [error, setError] = useState('')
 
   const [castOk, setCastOk] = useState<boolean | null>(null)
-  const [conectado, setConectado] = useState(false)
+  const [, setConectado] = useState(false)  // si este navegador tiene la tele conectada
   const [volumenEdit, setVolumenEdit] = useState<number | null>(null)
   const tVolumen = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [encendiendo, setEncendiendo] = useState(false)
@@ -184,10 +184,26 @@ export function TV() {
     }
     setEncendiendo(false)
   }
-  function apagar() {
-    if (!confirm('¿Sacar la pantalla Carril de la tele?')) return
-    sesionCast()?.endSession(true)
-    setConectado(false); setMsgTele('Pantalla sacada de la tele.')
+  // Apagar = cerrar la app en el Chromecast: vuelve a su pantalla normal, libre para transmitir otra cosa.
+  // Si este navegador no fue el que la encendió, primero se conecta (se abre la lista: elegir "Chrome mostrador").
+  async function apagar() {
+    if (!confirm('¿Apagar CARRIL TV? El Chromecast vuelve a su pantalla normal.')) return
+    setMsgTele(''); setEncendiendo(true)
+    try {
+      if (!(await cargarCast())) throw new Error('Este navegador no puede conectarse a la tele. Usá Chrome en una PC o un celular Android.')
+      if (!sesionCast()) await window.cast.framework.CastContext.getInstance().requestSession()
+      const s = sesionCast()
+      if (!s) throw new Error('No se conectó con la tele')
+      s.endSession(true)   // true = cierra la app en la tele, no solo la conexión
+      setConectado(false)
+      setMsgTele('Listo: CARRIL TV apagada. El Chromecast quedó en su pantalla normal.')
+    } catch (e: any) {
+      const cod = typeof e === 'string' ? e : e?.code || e?.message || ''
+      setMsgTele(cod === 'cancel' ? 'No elegiste ninguna tele.' :
+        cod === 'receiver_unavailable' ? 'No encuentro la tele: fijate que estés en el wifi CarrilMotor y que la tele esté prendida.' :
+        'No se pudo apagar: ' + cod)
+    }
+    setEncendiendo(false)
   }
   // Volumen de la radio: lo aplica la pantalla misma, así se maneja desde cualquier equipo (también iPhone)
   function cambiarVolumen(v: number) {
@@ -278,7 +294,11 @@ export function TV() {
       <div className={tarjeta}>
         <button onClick={encender} disabled={encendiendo || castOk === false}
           className="flex items-center justify-center gap-2 w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold rounded-lg px-4 py-4 text-lg">
-          <Power size={22} /> {encendiendo ? 'Encendiendo…' : 'Encender CARRIL TV'}
+          <Power size={22} /> {encendiendo ? 'Un momento…' : 'Encender CARRIL TV'}
+        </button>
+        <button onClick={apagar} disabled={encendiendo || castOk === false}
+          className={`${btnNormal} w-full mt-2 py-3`}>
+          <PowerOff size={18} /> Apagar CARRIL TV
         </button>
         {msgTele && <p className="text-sm text-slate-200 mt-3">{msgTele}</p>}
         <p className="text-xs text-slate-400 mt-3">
@@ -297,7 +317,6 @@ export function TV() {
           <input type="range" min={0} max={100} step={5} value={volumenEdit ?? est.volumen ?? 100} className="flex-1 accent-orange-500"
             onChange={e => cambiarVolumen(+e.target.value)} />
           <span className="text-sm w-10 text-right">{volumenEdit ?? est.volumen ?? 100}%</span>
-          {conectado && <button onClick={apagar} className={btnNormal}><PowerOff size={16} /> Sacar</button>}
         </div>
         <p className="text-xs text-slate-500 mt-1">Si al 100% sigue bajo, subí el volumen con el control remoto de la tele. El sonido de los videos de YouTube se maneja solo con el control remoto.</p>
       </div>
