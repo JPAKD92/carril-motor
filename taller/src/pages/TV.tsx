@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { Tv, Power, PowerOff, Dices, Video, Radio, Image as ImageIcon, MessageSquare, Trash2, Eye, EyeOff,
+import { Tv, Power, PowerOff, VolumeX, Dices, Video, Radio, Image as ImageIcon, MessageSquare, Trash2, Eye, EyeOff,
   Upload, RefreshCw, Volume2, Settings2 } from 'lucide-react'
 
 // Control de Carril TV: la pantalla del Chromecast del mostrador. Todo vive en Supabase (tablas tv_*) y la
@@ -14,7 +14,7 @@ const DASHCAST_NS = 'urn:x-cast:com.madmod.dashcast'
 interface Estado {
   musica: boolean; fuente: string; mensaje: string; recarga: number; ruleta_fija: boolean
   datos: boolean; wifi_qr: boolean; ver_dolar: boolean; video_activo: boolean; video_id: string | null
-  video_vez: number; productos: boolean; productos_cada: number; volumen?: number
+  video_vez: number; productos: boolean; productos_cada: number; volumen?: number; mudo?: boolean
   radios: { id: string; nombre: string; url: string }[]; wifi_red?: string
 }
 interface Premio { id: string; texto: string; corto: string; porcentaje: number; orden: number }
@@ -312,11 +312,15 @@ export function TV() {
             : <span className="text-slate-400">○ La tele no está mostrando Carril TV ahora.</span>}
         </div>
         <div className="mt-4 flex items-center gap-3">
-          <Volume2 size={18} className="text-slate-400" />
-          <span className="text-sm text-slate-300">Volumen de la radio</span>
-          <input type="range" min={0} max={100} step={5} value={volumenEdit ?? est.volumen ?? 100} className="flex-1 accent-orange-500"
-            onChange={e => cambiarVolumen(+e.target.value)} />
-          <span className="text-sm w-10 text-right">{volumenEdit ?? est.volumen ?? 100}%</span>
+          <button onClick={() => cambiar({ mudo: !est.mudo })} title={est.mudo ? 'Activar el sonido' : 'Silenciar'}
+            className={`${btn} px-3 ${est.mudo ? 'bg-red-500/20 border-red-500/60 text-red-200' : 'bg-[#1c2d47] border-[#2e4466] text-slate-100 hover:bg-[#24385a]'}`}>
+            {est.mudo ? <><VolumeX size={18} /> Silenciada</> : <><Volume2 size={18} /> Silenciar</>}
+          </button>
+          <span className="text-sm text-slate-300 hidden sm:inline">Volumen de la radio</span>
+          <input type="range" min={0} max={100} step={5} value={volumenEdit ?? est.volumen ?? 100}
+            className={`flex-1 accent-orange-500 ${est.mudo ? 'opacity-40' : ''}`}
+            onChange={e => { cambiarVolumen(+e.target.value); if (est.mudo) cambiar({ mudo: false }) }} />
+          <span className="text-sm w-10 text-right">{est.mudo ? '0' : volumenEdit ?? est.volumen ?? 100}%</span>
         </div>
         <p className="text-xs text-slate-500 mt-1">Si al 100% sigue bajo, subí el volumen con el control remoto de la tele. El sonido de los videos de YouTube se maneja solo con el control remoto.</p>
       </div>

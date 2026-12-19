@@ -282,6 +282,7 @@ function hayVideo() { return !!(est && est.video_activo && est.video_id); }
 // Con video la radio sigue conectada pero en volumen 0 (ver volumenRadio), y se escucha solo el video.
 function volumenRadio() {
   var nivel = est && typeof est.volumen === 'number' ? Math.max(0, Math.min(100, est.volumen)) / 100 : 1;  // lo elige la suite
+  if (est && est.mudo) nivel = 0;  // boton Silenciar de la suite (la radio sigue conectada: si no, el video no suena)
   return hayVideo() ? 0 : (ruletaTemporal ? 0.3 : 1) * nivel;
 }
 function arrancarFuente() {
