@@ -1,0 +1,443 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { Tv, Power, PowerOff, Dices, Video, Radio, Image as ImageIcon, MessageSquare, Trash2, Eye, EyeOff,
+  Upload, RefreshCw, Volume2, Settings2 } from 'lucide-react'
+
+// Control de Carril TV: la pantalla del Chromecast del mostrador. Todo vive en Supabase (tablas tv_*) y la
+// pantalla en /tv/pantalla.html (public/tv). No depende de ninguna PC: cualquiera de la suite la maneja.
+// "Encender CARRIL TV" usa Google Cast desde este navegador (Chrome en PC o Android, en el wifi del local)
+// para abrir la pantalla en la tele con la app DashCast.
+
+const DASHCAST_APP = '84912283'
+const DASHCAST_NS = 'urn:x-cast:com.madmod.dashcast'
+
+interface Estado {
+  musica: boolean; fuente: string; mensaje: string; recarga: number; ruleta_fija: boolean
+  datos: boolean; wifi_qr: boolean; ver_dolar: boolean; video_activo: boolean; video_id: string | null
+  video_vez: number; productos: boolean; productos_cada: number; volumen?: number
+  radios: { id: string; nombre: string; url: string }[]; wifi_red?: string
+}
+interface Premio { id: string; texto: string; corto: string; porcentaje: number; orden: number }
+interface Giro { id: number; texto: string; gana: boolean; elegido: boolean; creado: string; premio_id: string }
+interface Producto { id: string; storage_path: string; texto: string; orden: number; activo: boolean }
+interface Latido { datos: { audio?: string; video?: string; avisos?: string; productos?: string }; t: string }
+
+const urlProducto = (p: string) => supabase.storage.from('tv').getPublicUrl(p).data.publicUrl
+
+function idYoutube(url: string): string | null {
+  url = url.trim()
+  for (const re of [/[?&]v=([\w-]{11})/, /youtu\.be\/([\w-]{11})/, /\/(?:live|shorts|embed)\/([\w-]{11})/]) {
+    const m = url.match(re)
+    if (m) return m[1]
+  }
+  return /^[\w-]{11}$/.test(url) ? url : null
+}
+
+// Achica la foto para la tele (como máximo 1280x720, la resolución del Chromecast): carga rápido y no lo traba.
+async function achicarParaTele(file: File): Promise<Blob> {
+  const bmp = await createImageBitmap(file)
+  const escala = Math.min(1, 1280 / bmp.width, 720 / bmp.height)
+  const c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * escala); c.height = Math.round(bmp.height * escala)
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+  bmp.close()
+  return await new Promise<Blob>((ok, mal) => c.toBlob(b => (b ? ok(b) : mal(new Error('No se pudo convertir'))), 'image/jpeg', 0.82))
+}
+
+// ---------- Google Cast ----------
+/* eslint-disable @typescript-eslint/no-explicit-any */
+declare global { interface Window { __onGCastApiAvailable?: (ok: boolean) => void; cast?: any; chrome?: any } }
+let castListo: Promise<boolean> | null = null
+function cargarCast(): Promise<boolean> {
+  if (castListo) return castListo
+  castListo = new Promise(resuelve => {
+    window.__onGCastApiAvailable = (ok: boolean) => {
+      if (ok && window.cast?.framework) {
+        window.cast.framework.CastContext.getInstance().setOptions({
+          receiverApplicationId: DASHCAST_APP,
+          autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
+        })
+      }
+      resuelve(!!ok)
+    }
+    const s = document.createElement('script')
+    s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'
+    s.onerror = () => resuelve(false)
+    document.head.appendChild(s)
+    setTimeout(() => resuelve(false), 15000)
+  })
+  return castListo
+}
+function sesionCast(): any { return window.cast?.framework?.CastContext.getInstance().getCurrentSession() ?? null }
+
+const btn = 'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold border transition disabled:opacity-50'
+const btnPrincipal = `${btn} bg-orange-500 border-orange-500 text-white hover:bg-orange-600`
+const btnNormal = `${btn} bg-[#1c2d47] border-[#2e4466] text-slate-100 hover:bg-[#24385a]`
+const tarjeta = 'bg-[#13223a] border border-[#24385a] rounded-lg p-5'
+const titulo = 'flex items-center gap-2 text-sm font-bold text-slate-200 uppercase tracking-wide mb-3'
+
+export function TV() {
+  const [est, setEst] = useState<Estado | null>(null)
+  const [premios, setPremios] = useState<Premio[]>([])
+  const [giros, setGiros] = useState<Giro[]>([])
+  const [productos, setProductos] = useState<Producto[]>([])
+  const [latido, setLatido] = useState<Latido | null>(null)
+  const [ahora, setAhora] = useState(() => Date.now())
+  const [error, setError] = useState('')
+
+  const [castOk, setCastOk] = useState<boolean | null>(null)
+  const [conectado, setConectado] = useState(false)
+  const [volumenEdit, setVolumenEdit] = useState<number | null>(null)
+  const tVolumen = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [encendiendo, setEncendiendo] = useState(false)
+  const [msgTele, setMsgTele] = useState('')
+
+  const [premio, setPremio] = useState('aleatorio')
+  const [girando, setGirando] = useState(false)
+  const [videoUrl, setVideoUrl] = useState('')
+  const [mensajeEdit, setMensajeEdit] = useState<string | null>(null)  // null = muestra el de la tele
+  const [subiendo, setSubiendo] = useState(false)
+  const archivoRef = useRef<HTMLInputElement>(null)
+
+  const cargarEstado = useCallback(async () => {
+    const { data } = await supabase.from('tv_estado').select('datos').eq('id', 1).single()
+    if (data) setEst(data.datos as Estado)
+  }, [])
+  const cargarGiros = useCallback(async () => {
+    const { data } = await supabase.from('tv_giros').select('*').order('id', { ascending: false }).limit(8)
+    setGiros((data ?? []) as Giro[])
+  }, [])
+  const cargarProductos = useCallback(async () => {
+    const { data } = await supabase.from('tv_productos').select('*').order('orden').order('creado')
+    setProductos((data ?? []) as Producto[])
+  }, [])
+  const cargarLatido = useCallback(async () => {
+    const { data } = await supabase.from('tv_latido').select('datos,t').eq('id', 1).single()
+    if (data) setLatido(data as Latido)
+  }, [])
+
+  useEffect(() => {
+    cargarEstado(); cargarGiros(); cargarProductos(); cargarLatido()
+    supabase.from('tv_premios').select('*').order('orden').then(({ data }) => setPremios((data ?? []) as Premio[]))
+    const canal = supabase.channel('tv-control')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_estado' }, () => cargarEstado())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tv_giros' }, () => cargarGiros())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_productos' }, () => cargarProductos())
+      .subscribe()
+    const t1 = setInterval(cargarLatido, 15000)
+    const t2 = setInterval(() => setAhora(Date.now()), 1000)
+    return () => { supabase.removeChannel(canal); clearInterval(t1); clearInterval(t2) }
+  }, [cargarEstado, cargarGiros, cargarProductos, cargarLatido])
+
+  // Google Cast: se carga al abrir la página, así el botón responde al primer toque
+  useEffect(() => {
+    cargarCast().then(ok => {
+      setCastOk(ok)
+      if (!ok) return
+      const ctx = window.cast.framework.CastContext.getInstance()
+      const revisar = () => {
+        const s = sesionCast()
+        setConectado(!!s)
+      }
+      ctx.addEventListener(window.cast.framework.CastContextEventType.SESSION_STATE_CHANGED, revisar)
+      revisar()
+    })
+  }, [])
+
+  async function cambiar(cambios: Partial<Estado>) {
+    setError('')
+    if (est) setEst({ ...est, ...cambios })
+    const { error: e } = await supabase.rpc('tv_cambiar', { cambios })
+    if (e) { setError(e.message); cargarEstado() }
+  }
+
+  async function encender() {
+    setMsgTele(''); setEncendiendo(true)
+    try {
+      if (!(await cargarCast())) throw new Error('Este navegador no puede transmitir. Usá Chrome en una PC o un celular Android.')
+      const ctx = window.cast.framework.CastContext.getInstance()
+      if (!sesionCast()) await ctx.requestSession()   // abre la lista de equipos: elegí "Chrome mostrador"
+      const s = sesionCast()
+      if (!s) throw new Error('No se conectó con la tele')
+      const desde = Date.now()
+      await s.sendMessage(DASHCAST_NS, { url: `${location.origin}/tv/pantalla.html?tele=1`, force: true, reload: false, reload_time: 0 })
+      setMsgTele('Abriendo la pantalla en la tele…')
+      setConectado(true)
+      // La pantalla avisa a Supabase apenas arranca. Si la tele tenía otra pantalla de DashCast abierta,
+      // no hace caso al pedido: entonces se cierra lo que tenía y hay que tocar de nuevo (arranca limpia).
+      let respondio = false
+      for (let i = 0; i < 8 && !respondio; i++) {
+        await new Promise(r => setTimeout(r, 2500))
+        const { data } = await supabase.from('tv_latido').select('t').eq('id', 1).single()
+        respondio = !!data && Date.parse(data.t) > desde - 2000
+      }
+      if (respondio) { setMsgTele('Listo: Carril TV está en la tele.'); cargarLatido() }
+      else {
+        sesionCast()?.endSession(true); setConectado(false)
+        setMsgTele('La tele tenía otra cosa abierta y no respondió: la cerré. Tocá "Encender CARRIL TV" de nuevo.')
+      }
+    } catch (e: any) {
+      const cod = typeof e === 'string' ? e : e?.code || e?.message || ''
+      setMsgTele(cod === 'cancel' ? 'No elegiste ninguna tele.' :
+        cod === 'receiver_unavailable' ? 'No encuentro la tele: fijate que estés en el wifi CarrilMotor y que la tele esté prendida.' :
+        'No se pudo encender: ' + cod)
+    }
+    setEncendiendo(false)
+  }
+  function apagar() {
+    if (!confirm('¿Sacar la pantalla Carril de la tele?')) return
+    sesionCast()?.endSession(true)
+    setConectado(false); setMsgTele('Pantalla sacada de la tele.')
+  }
+  // Volumen de la radio: lo aplica la pantalla misma, así se maneja desde cualquier equipo (también iPhone)
+  function cambiarVolumen(v: number) {
+    setVolumenEdit(v)
+    if (tVolumen.current) clearTimeout(tVolumen.current)
+    tVolumen.current = setTimeout(() => { cambiar({ volumen: v }); setVolumenEdit(null) }, 300)
+  }
+
+  async function girar() {
+    setError(''); setGirando(true)
+    const elegido = premio
+    setPremio('aleatorio')  // después de cada giro vuelve a aleatorio, para no dejar un premio elegido por error
+    const { error: e } = await supabase.rpc('tv_girar', { premio: elegido })
+    if (e) setError(e.message)
+    await cargarGiros()
+    setTimeout(() => setGirando(false), 5000)
+  }
+
+  function mostrarMensaje() {
+    cambiar({ mensaje: (mensajeEdit ?? est?.mensaje ?? '').trim() })
+    setMensajeEdit(null)
+  }
+
+  function ponerVideo() {
+    const id = idYoutube(videoUrl)
+    if (!id) { setError('No reconozco ese link de YouTube'); return }
+    cambiar({ video_id: id, video_activo: true, video_vez: (est?.video_vez || 0) + 1 })
+    setVideoUrl('')
+  }
+
+  async function subirFotos(files: FileList) {
+    setError(''); setSubiendo(true)
+    let orden = productos.length ? Math.max(...productos.map(p => p.orden)) + 1 : 0
+    for (const f of Array.from(files)) {
+      try {
+        const blob = await achicarParaTele(f)
+        const path = `productos/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
+        const { error: e1 } = await supabase.storage.from('tv').upload(path, blob, { contentType: 'image/jpeg' })
+        if (e1) throw e1
+        const { error: e2 } = await supabase.from('tv_productos').insert({ storage_path: path, orden: orden++ })
+        if (e2) throw e2
+      } catch (e: any) { setError('No se pudo subir ' + f.name + ': ' + (e?.message || e)); break }
+    }
+    setSubiendo(false)
+    if (archivoRef.current) archivoRef.current.value = ''
+    cargarProductos()
+  }
+  async function editarProducto(p: Producto, cambios: Partial<Producto>) {
+    setProductos(ps => ps.map(x => (x.id === p.id ? { ...x, ...cambios } : x)))
+    await supabase.from('tv_productos').update(cambios).eq('id', p.id)
+  }
+  async function borrarProducto(p: Producto) {
+    if (!confirm('¿Borrar esta foto?')) return
+    await supabase.storage.from('tv').remove([p.storage_path])
+    await supabase.from('tv_productos').delete().eq('id', p.id)
+    cargarProductos()
+  }
+
+  const ultimo = giros[0]
+  const ruletaGirando = girando || (ultimo && ahora - Date.parse(ultimo.creado) < 6000)
+  const sinPorc = 100 - premios.filter(p => p.id !== 'sin').reduce((s, p) => s + Number(p.porcentaje), 0)
+  const pantallaViva = latido && ahora - Date.parse(latido.t) < 75000
+  const conVideo = !!(est?.video_activo && est?.video_id)
+
+  if (!est) return <div className="text-slate-400">Cargando…</div>
+
+  const check = (k: keyof Estado, texto: string) => (
+    <label className="flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer">
+      <input type="checkbox" className="w-4 h-4 accent-orange-500" checked={k === 'productos' ? !!est[k] : est[k] !== false}
+        onChange={e => cambiar({ [k]: e.target.checked } as Partial<Estado>)} />
+      {texto}
+    </label>
+  )
+
+  return (
+    <div className="max-w-3xl space-y-4 text-slate-100">
+      <div>
+        <div className="flex items-center gap-2 mb-1">
+          <Tv className="text-orange-400" size={24} />
+          <h1 style={{ color: "#fff" }}>Carril TV</h1>
+        </div>
+        <p className="text-sm text-slate-400">La tele del mostrador. Lo que cambies acá se ve en la tele al instante.</p>
+      </div>
+
+      {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-2.5">{error}</div>}
+
+      {/* ---------- encender ---------- */}
+      <div className={tarjeta}>
+        <button onClick={encender} disabled={encendiendo || castOk === false}
+          className="flex items-center justify-center gap-2 w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold rounded-lg px-4 py-4 text-lg">
+          <Power size={22} /> {encendiendo ? 'Encendiendo…' : 'Encender CARRIL TV'}
+        </button>
+        {msgTele && <p className="text-sm text-slate-200 mt-3">{msgTele}</p>}
+        <p className="text-xs text-slate-400 mt-3">
+          Desde Chrome en una PC o un celular Android, conectado al wifi <b>CarrilMotor</b>. Se abre una lista: elegí
+          <b> Chrome mostrador</b>. Desde iPhone no se puede encender (sí manejar todo lo demás).
+          {castOk === false && <span className="text-red-400"> Este navegador no puede transmitir a la tele.</span>}
+        </p>
+        <div className="mt-3 text-sm">
+          {pantallaViva
+            ? <span className="text-green-400">● La tele está mostrando Carril TV · {latido!.datos.audio}</span>
+            : <span className="text-slate-400">○ La tele no está mostrando Carril TV ahora.</span>}
+        </div>
+        <div className="mt-4 flex items-center gap-3">
+          <Volume2 size={18} className="text-slate-400" />
+          <span className="text-sm text-slate-300">Volumen de la radio</span>
+          <input type="range" min={0} max={100} step={5} value={volumenEdit ?? est.volumen ?? 100} className="flex-1 accent-orange-500"
+            onChange={e => cambiarVolumen(+e.target.value)} />
+          <span className="text-sm w-10 text-right">{volumenEdit ?? est.volumen ?? 100}%</span>
+          {conectado && <button onClick={apagar} className={btnNormal}><PowerOff size={16} /> Sacar</button>}
+        </div>
+        <p className="text-xs text-slate-500 mt-1">Si al 100% sigue bajo, subí el volumen con el control remoto de la tele. El sonido de los videos de YouTube se maneja solo con el control remoto.</p>
+      </div>
+
+      {/* ---------- ruleta ---------- */}
+      <div className={tarjeta}>
+        <div className={titulo}><Dices size={18} /> Ruleta de premios</div>
+        <div className="flex flex-wrap gap-2 mb-3">
+          {[{ id: 'aleatorio', texto: 'Aleatorio' }, ...premios].map(o => (
+            <label key={o.id} className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-sm cursor-pointer ${
+              premio === o.id ? 'border-orange-500 bg-orange-500/15 text-orange-300 font-semibold' : 'border-[#2e4466] text-slate-200'}`}>
+              <input type="radio" name="premio" className="accent-orange-500" checked={premio === o.id} onChange={() => setPremio(o.id)} />
+              {o.texto}
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={girar} disabled={!!ruletaGirando} className={`${btnPrincipal} flex-1`}>
+            <Dices size={16} /> {ruletaGirando ? 'Girando…' : 'Girar la ruleta'}
+          </button>
+          <button onClick={() => cambiar({ ruleta_fija: !est.ruleta_fija })} className={`${btnNormal} flex-1 ${est.ruleta_fija ? 'border-orange-500 text-orange-300' : ''}`}>
+            {est.ruleta_fija ? 'Ocultar la ruleta' : 'Dejar la ruleta en la tele'}
+          </button>
+        </div>
+        {ultimo && !ruletaGirando && (
+          <p className={`mt-3 text-base font-bold ${ultimo.gana ? 'text-orange-400' : 'text-slate-300'}`}>
+            {ultimo.gana ? 'GANÓ: ' : 'Sin premio: '}{ultimo.texto}
+          </p>
+        )}
+        {giros.length > 0 && (
+          <p className="text-xs text-slate-400 mt-2">Últimos giros: {giros.filter(g => !(ruletaGirando && g.id === ultimo?.id)).map(g =>
+            `${new Date(g.creado).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} ${g.gana ? '★ ' : ''}${g.texto}${g.elegido ? ' (elegido)' : ''}`).join(' · ')}</p>
+        )}
+        <p className="text-xs text-slate-500 mt-1">Probabilidades en "Aleatorio": {premios.map(p =>
+          `${p.texto} ${p.id === 'sin' ? sinPorc : p.porcentaje}%`).join(' · ')}</p>
+      </div>
+
+      {/* ---------- productos ---------- */}
+      <div className={tarjeta}>
+        <div className={titulo}><ImageIcon size={18} /> Fotos de productos</div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {check('productos', 'Mostrar productos')}
+          <label className="flex items-center gap-2 text-sm text-slate-200">
+            cada
+            <select value={est.productos_cada || 3} onChange={e => cambiar({ productos_cada: +e.target.value })}
+              className="border border-[#2e4466] bg-[#0b1626] text-white rounded-md px-2 py-1 text-sm">
+              {[1, 2, 3, 5, 10, 15].map(n => <option key={n} value={n}>{n}</option>)}
+            </select>
+            minutos
+          </label>
+        </div>
+        <p className="text-xs text-slate-400 mt-2">
+          La pantalla principal sigue siendo la de siempre: cada tantos minutos pasan hasta 4 fotos a pantalla completa
+          (8 segundos cada una) y vuelve. Con video o ruleta en pantalla no aparecen. Conviene que sean horizontales.
+        </p>
+        <button onClick={() => archivoRef.current?.click()} disabled={subiendo}
+          className="mt-3 w-full border-2 border-dashed border-[#2e4466] rounded-lg py-3 text-sm text-slate-300 hover:border-slate-400 flex items-center justify-center gap-2">
+          <Upload size={16} /> {subiendo ? 'Subiendo y achicando…' : 'Subir fotos (podés elegir varias)'}
+        </button>
+        <input ref={archivoRef} type="file" accept="image/*" multiple className="hidden"
+          onChange={e => e.target.files?.length && subirFotos(e.target.files)} />
+        {productos.length > 0 && (
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {productos.map(p => (
+              <div key={p.id} className={`border rounded-lg overflow-hidden ${p.activo ? 'border-[#24385a]' : 'border-[#24385a] opacity-50'}`}>
+                <div className="aspect-video bg-gray-900">
+                  <img src={urlProducto(p.storage_path)} alt="" className="w-full h-full object-contain" />
+                </div>
+                <div className="p-2 flex items-center gap-1.5">
+                  <input defaultValue={p.texto} placeholder="Texto abajo (opcional)" maxLength={80}
+                    onBlur={e => e.target.value !== p.texto && editarProducto(p, { texto: e.target.value })}
+                    className="flex-1 min-w-0 border border-[#24385a] bg-[#0b1626] text-white placeholder-slate-500 rounded px-2 py-1 text-sm" />
+                  <button title={p.activo ? 'Ocultar' : 'Mostrar'} onClick={() => editarProducto(p, { activo: !p.activo })}
+                    className="p-1.5 text-slate-400 hover:text-slate-100">{p.activo ? <Eye size={16} /> : <EyeOff size={16} />}</button>
+                  <button title="Borrar" onClick={() => borrarProducto(p)} className="p-1.5 text-slate-500 hover:text-red-400"><Trash2 size={16} /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ---------- video ---------- */}
+      <div className={tarjeta}>
+        <div className={titulo}><Video size={18} /> Video en el medio (YouTube)</div>
+        <div className="flex gap-2">
+          <input value={videoUrl} onChange={e => setVideoUrl(e.target.value)} onKeyDown={e => e.key === 'Enter' && ponerVideo()}
+            placeholder="Pegá el link de YouTube (video o vivo)" className="flex-1 min-w-0 border border-[#2e4466] bg-[#0b1626] text-white placeholder-slate-500 rounded-lg px-3 py-2 text-sm" />
+          <button onClick={ponerVideo} className={btnPrincipal}>Poner video</button>
+        </div>
+        <p className="text-xs text-slate-400 mt-2">
+          {conVideo
+            ? <>En la tele: <a className="text-orange-400 underline" target="_blank" rel="noreferrer" href={`https://youtu.be/${est.video_id}`}>youtu.be/{est.video_id}</a>. Suena el video; la radio vuelve sola al sacarlo. Si se traba, volvé a pegar el link.</>
+            : 'Sin video: la pantalla está como siempre. Con video, la info de Carril queda como marco y suena el video.'}
+        </p>
+        {conVideo && (
+          <div className="flex justify-end mt-2">
+            <button onClick={() => confirm('¿Sacar el video de la tele?') && cambiar({ video_activo: false })}
+              className={`${btn} border-red-500/50 text-red-300 bg-transparent hover:bg-red-500/10`}>Sacar video de la tele</button>
+          </div>
+        )}
+      </div>
+
+      {/* ---------- musica ---------- */}
+      <div className={tarjeta}>
+        <div className={titulo}><Radio size={18} /> Música</div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => cambiar({ musica: false })} className={`${btnNormal} ${!est.musica ? 'border-orange-500 text-orange-300' : ''}`}>Sin música</button>
+          {(est.radios || []).map(r => {
+            const elegido = est.musica && est.fuente === 'radio:' + r.id
+            return <button key={r.id} onClick={() => cambiar({ musica: true, fuente: 'radio:' + r.id })}
+              className={`${btnNormal} ${elegido ? 'border-orange-500 text-orange-300' : ''}`}>{r.nombre}</button>
+          })}
+        </div>
+      </div>
+
+      {/* ---------- mensaje ---------- */}
+      <div className={tarjeta}>
+        <div className={titulo}><MessageSquare size={18} /> Mensaje en pantalla</div>
+        <div className="flex gap-2">
+          <input value={mensajeEdit ?? est.mensaje ?? ''} maxLength={200} onChange={e => setMensajeEdit(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && mostrarMensaje()}
+            placeholder="Ej: Envíos en el día · Pagá con QR" className="flex-1 min-w-0 border border-[#2e4466] bg-[#0b1626] text-white placeholder-slate-500 rounded-lg px-3 py-2 text-sm" />
+          <button onClick={mostrarMensaje} className={btnNormal}>Mostrar</button>
+          {est.mensaje && <button onClick={() => { setMensajeEdit(null); cambiar({ mensaje: '' }) }} className={btnNormal}>Borrar</button>}
+        </div>
+      </div>
+
+      {/* ---------- opciones ---------- */}
+      <div className={tarjeta}>
+        <div className={titulo}><Settings2 size={18} /> Qué se ve</div>
+        <div className="space-y-2.5">
+          {check('ver_dolar', 'Dólar oficial y blue debajo del clima (se actualiza cada 30 minutos)')}
+          {check('wifi_qr', `QR para conectarse al wifi${est.wifi_red ? ' ' + est.wifi_red : ''}`)}
+          {check('datos', 'Datos curiosos, récords y noticias de automovilismo (cambian cada 15 segundos)')}
+        </div>
+        <button onClick={() => cambiar({ recarga: (est.recarga || 0) + 1 })} className={`${btnNormal} mt-4`}>
+          <RefreshCw size={16} /> Recargar la pantalla de la tele
+        </button>
+      </div>
+    </div>
+  )
+}

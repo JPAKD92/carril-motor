@@ -1,6 +1,6 @@
 import {
   Search, ClipboardList, DollarSign, Truck, Wrench, Users, PenLine, LayoutGrid, History, Upload, Sparkles, Image, ListTodo,
-  Wallet, Percent, Home, Landmark, CalendarClock, MessageCircle, Package, Settings2, SlidersHorizontal,
+  Wallet, Percent, Home, Landmark, CalendarClock, MessageCircle, Package, Settings2, SlidersHorizontal, Tv,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -24,6 +24,7 @@ export const MENU: { title: string | null; items: NavItem[] }[] = [
     { to: '/oraculo', label: 'Oráculo', icon: Sparkles },
     { to: '/tareas', label: 'Tareas', icon: ListTodo },
     { to: '/logistica', label: 'Logística', icon: Truck },
+    { to: '/tv', label: 'TV', icon: Tv },
   ] },
   { title: 'Taller', items: [
     { to: '/', label: 'Órdenes', icon: ClipboardList, exact: true, alsoActive: ['/orders'] },

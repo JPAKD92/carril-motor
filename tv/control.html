@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carril TV · Control</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111418; color: #eef0f3; font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  header img { height: 34px; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; color: #aab1bb; }
+  section { background: #1a1f26; border: 1px solid #2a313b; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #8b94a1; margin: 0 0 12px; }
+  .fila { display: flex; gap: 10px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; border: 1px solid #39424e; background: #232a33; color: #eef0f3;
+    padding: 12px 16px; border-radius: 10px; cursor: pointer; flex: 1 1 140px; }
+  button:hover { background: #2c3540; }
+  button.principal { background: #ff7a00; border-color: #ff7a00; color: #1a0f00; }
+  button.principal:hover { background: #ff8f26; }
+  button.elegido { border-color: #ff7a00; color: #ffb066; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #estadoTv { margin-top: 12px; font-size: 14px; color: #c3c9d2; line-height: 1.5; }
+  #estadoTv b { color: #fff; }
+  .aviso { color: #ffb066; }
+  input[type=range] { width: 100%; accent-color: #ff7a00; }
+  input[type=text] { width: 100%; font: inherit; padding: 11px 12px; border-radius: 10px; border: 1px solid #39424e;
+    background: #111418; color: #fff; }
+  .chico { font-size: 13px; color: #8b94a1; margin: 10px 0 0; line-height: 1.5; }
+  .premios { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .premios label { display: flex; align-items: center; gap: 7px; padding: 9px 12px; border: 1px solid #39424e;
+    border-radius: 10px; cursor: pointer; font-size: 14px; background: #232a33; }
+  .premios label.marcado { border-color: #ff7a00; color: #ffb066; }
+  .premios input { accent-color: #ff7a00; width: 16px; height: 16px; margin: 0; }
+  code { background: #111418; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="/logo.png" alt="Carril Motor"><h1>Control de la tele</h1></header>
+
+  <section>
+    <h2>Tele del mostrador</h2>
+    <div class="fila">
+      <button class="principal" id="encender">Poner pantalla Carril</button>
+      <button id="apagar">Sacar de la tele</button>
+    </div>
+    <div id="estadoTv">Consultando la tele…</div>
+    <label style="display:flex; gap:10px; align-items:center; margin-top:12px; font-size:14px; cursor:pointer">
+      <input type="checkbox" id="auto" style="width:18px; height:18px; accent-color:#ff7a00">
+      Poner la pantalla Carril sola cuando la tele está libre (revisa cada minuto)
+    </label>
+    <p class="chico" id="vigia" style="margin-top:6px"></p>
+  </section>
+
+  <section>
+    <h2>Ruleta de premios</h2>
+    <div id="premiosRuleta" class="premios"></div>
+    <div class="fila">
+      <button class="principal" id="girar">Girar la ruleta</button>
+      <button id="fija"></button>
+    </div>
+    <div id="resRuleta" style="margin-top:12px; font-size:18px; font-weight:700; min-height:26px"></div>
+    <p class="chico" id="histRuleta"></p>
+    <p class="chico" id="probRuleta"></p>
+  </section>
+
+  <section>
+    <h2>Video en el medio (YouTube)</h2>
+    <div class="fila">
+      <input type="text" id="videoUrl" placeholder="Pegá el link de YouTube (video o vivo)" style="flex: 3 1 240px">
+      <button class="principal" id="ponerVideo" style="flex: 1 1 110px">Poner video</button>
+    </div>
+    <p class="chico" id="infoVideo"></p>
+    <div class="fila" style="margin-top:14px; justify-content:flex-end">
+      <button id="sacarVideo" style="flex:0 0 auto; border-color:#7a2a2a; color:#ffb4a8">Sacar video de la tele</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Volumen <span id="volTxt"></span></h2>
+    <input type="range" id="volumen" min="0" max="100" step="5" value="30">
+  </section>
+
+  <section>
+    <h2>Música</h2>
+    <div class="fila" id="fuentes"></div>
+    <p class="chico" id="ayudaMusica"></p>
+  </section>
+
+  <section>
+    <h2>Spots hablados (locutor)</h2>
+    <label style="display:flex; gap:10px; align-items:center; font-size:14px; cursor:pointer; flex-wrap:wrap">
+      <input type="checkbox" id="spots" style="width:18px; height:18px; accent-color:#ff7a00">
+      Pasar un spot cada
+      <select id="spotsCada" style="font:inherit; background:#111418; color:#fff; border:1px solid #39424e; border-radius:8px; padding:4px 6px">
+        <option>5</option><option>10</option><option>15</option><option>20</option><option>30</option>
+      </select>
+      minutos (baja la radio mientras habla)
+    </label>
+    <div class="fila" style="margin-top:12px"><button class="principal" id="spotYa">Pasar uno ahora</button></div>
+    <div id="listaSpots" style="margin-top:12px"></div>
+    <div class="fila" style="margin-top:12px">
+      <input type="text" id="spotTexto" maxlength="220" placeholder="Nueva frase. Ej: ¡Llegaron los kits de distribución!" style="flex: 3 1 240px">
+      <button id="spotGrabar" style="flex: 1 1 100px">Grabar</button>
+    </div>
+    <p class="chico" id="infoSpots">Los spots suenan con la radio o "Mi música" y sin video puesto: con video, el Chromecast no da abasto.</p>
+  </section>
+
+  <section>
+    <h2>Mensaje en pantalla</h2>
+    <div class="fila">
+      <input type="text" id="mensaje" maxlength="200" placeholder="Ej: Envíos en el día · Pagá con QR" style="flex: 3 1 240px">
+      <button id="guardarMensaje" style="flex: 1 1 100px">Mostrar</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Dólar</h2>
+    <label style="display:flex; gap:10px; align-items:center; font-size:14px; cursor:pointer">
+      <input type="checkbox" id="verDolar" style="width:18px; height:18px; accent-color:#ff7a00">
+      Mostrar el dólar oficial y blue debajo del clima (se actualiza cada 30 minutos)
+    </label>
+    <p class="chico" id="infoDolar"></p>
+  </section>
+
+  <section>
+    <h2>Wifi para clientes</h2>
+    <label style="display:flex; gap:10px; align-items:center; font-size:14px; cursor:pointer">
+      <input type="checkbox" id="wifiQr" style="width:18px; height:18px; accent-color:#ff7a00">
+      Mostrar en la tele el QR para conectarse al wifi
+    </label>
+    <p class="chico" id="infoWifi"></p>
+  </section>
+
+  <section>
+    <h2>Datos de automovilismo</h2>
+    <label style="display:flex; gap:10px; align-items:center; font-size:14px; cursor:pointer">
+      <input type="checkbox" id="datos" style="width:18px; height:18px; accent-color:#ff7a00">
+      Mostrar datos curiosos, récords y noticias abajo a la izquierda (cambian cada 15 segundos)
+    </label>
+    <p class="chico" id="infoDatos"></p>
+  </section>
+
+  <section>
+    <h2>Animaciones del logo</h2>
+    <label style="display:flex; gap:10px; align-items:center; font-size:14px; cursor:pointer">
+      <input type="checkbox" id="animaciones" style="width:18px; height:18px; accent-color:#ff7a00">
+      Que el logo haga una animación sola cada 45 a 90 segundos
+    </label>
+    <div class="fila" style="margin-top:12px">
+      <button data-anim="acelera">Acelerón</button>
+      <button data-anim="brillo">Brillo cromado</button>
+      <button data-anim="chispas">Chispas</button>
+      <button data-anim="derrape">Derrape</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Fondos</h2>
+    <p class="chico" id="ayudaFondos" style="margin-top:0"></p>
+    <div class="fila" style="margin-top:12px"><button id="recargar">Recargar la pantalla de la tele</button></div>
+  </section>
+</main>
+
+<script>
+var est = null;
+function $(id) { return document.getElementById(id); }
+function api(metodo, url, cuerpo) {
+  return fetch(url, { method: metodo, headers: { 'Content-Type': 'application/json' }, body: cuerpo ? JSON.stringify(cuerpo) : undefined })
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Error'); return j; }); });
+}
+function pintarTv(tv) {
+  var h = 'Mostrando ahora: <b>' + (tv.es_carril ? 'Pantalla Carril' : tv.mostrando) + '</b>';
+  $('estadoTv').innerHTML = h + '<div id="latido"></div>';
+  $('volumen').value = tv.volumen; $('volTxt').textContent = tv.volumen + '%';
+  pintarLatido();
+}
+function pintarLatido() {
+  var el = $('latido'); if (!el || !est) return;
+  var l = est.latido;
+  if (l && l.hace < 15) el.textContent = 'La pantalla responde · audio: ' + l.audio;
+  else el.innerHTML = '<span class="aviso">La pantalla Carril no está respondiendo (no está puesta, o el firewall de esta PC la bloquea).</span>';
+}
+function errorTv(e) { $('estadoTv').innerHTML = '<span class="aviso">No pude hablar con la tele: ' + e.message + '</span>'; }
+function consultarTv() { return api('GET', '/api/tv').then(pintarTv).catch(errorTv); }
+function accionTv(boton, url, cuerpo) {
+  boton.disabled = true;
+  return api('POST', url, cuerpo).then(pintarTv).catch(errorTv).then(function () { boton.disabled = false; });
+}
+function pintarEstado(e) {
+  est = e;
+  var cont = $('fuentes'); cont.innerHTML = '';
+  function boton(txt, elegido, datos) {
+    var b = document.createElement('button');
+    b.textContent = txt; if (elegido) b.className = 'elegido';
+    b.onclick = function () { api('POST', '/api/estado', datos).then(pintarEstado); };
+    cont.appendChild(b);
+  }
+  boton('Sin música', !e.musica, { musica: false });
+  e.radios.forEach(function (r) { boton(r.nombre, e.musica && e.fuente === 'radio:' + r.id, { musica: true, fuente: 'radio:' + r.id }); });
+  boton('Mi música (' + e.pistas.length + ')', e.musica && e.fuente === 'mp3', { musica: true, fuente: 'mp3' });
+  $('ayudaMusica').innerHTML = 'Para "Mi música", copiá archivos MP3 a la carpeta <code>tv\\musica</code>. Suenan mezclados.';
+  $('ayudaFondos').innerHTML = (e.fondos.length ? 'Hay ' + e.fondos.length + ' foto(s) rotando cada ' + e.segundos_por_fondo + ' segundos. ' : 'No hay fotos: se ve el logo grande sobre fondo oscuro. ') +
+    'Para cambiar, copiá o borrá imágenes JPG/PNG en la carpeta <code>tv\\fondos</code>; la tele las toma sola.';
+  if (document.activeElement !== $('mensaje')) $('mensaje').value = e.mensaje;
+  pintarLatido();
+  pintarRuleta(e.ruleta);
+  $('auto').checked = !!e.auto;
+  $('animaciones').checked = e.animaciones !== false;
+  $('datos').checked = e.datos !== false;
+  $('wifiQr').checked = e.wifi_qr !== false;
+  $('verDolar').checked = e.ver_dolar !== false;
+  var conVideo = !!(e.video_activo && e.video_id);
+  $('sacarVideo').disabled = !conVideo;
+  $('infoVideo').innerHTML = conVideo
+    ? 'En la tele: <a style="color:#ffb066" target="_blank" href="https://youtu.be/' + e.video_id + '">youtu.be/' + e.video_id + '</a>. ' +
+      'Suena el video; la radio y los spots vuelven solos al sacarlo.'
+    : 'Sin video: la pantalla está como siempre. Al poner un video, la info de Carril queda como marco alrededor ' +
+      'y suena el video (en este Chromecast no se puede dejar el video mudo con la radio).';
+  $('infoDolar').textContent = e.dolar ? 'Oficial $' + e.dolar.oficial.compra + ' / $' + e.dolar.oficial.venta +
+    ' · Blue $' + e.dolar.blue.compra + ' / $' + e.dolar.blue.venta + ' (actualizado ' + e.dolar.hora + ')' : 'Todavía no se cargó la cotización.';
+  $('infoWifi').textContent = e.wifi_red ? 'Red: ' + e.wifi_red + ' (la clave se toma de esta PC al arrancar el control)'
+    : 'No pude leer la clave del wifi en esta PC: el QR no se muestra.';
+  $('infoDatos').textContent = e.total_datos + ' datos curiosos y récords · ' +
+    (e.noticias.length ? e.noticias.length + ' noticias (actualizadas a las ' + e.noticias_hora + ', se revisan cada 30 min)' : 'noticias: todavía no se cargaron');
+  $('vigia').textContent = e.vigia ? 'Última vez: ' + e.vigia : '';
+  $('spots').checked = e.spots !== false;
+  if (document.activeElement !== $('spotsCada')) $('spotsCada').value = String(e.spots_cada || 10);
+  pintarSpots(e.spots_lista || []);
+}
+var spotsDibujados = null, oyente = new Audio();
+function pintarSpots(lista) {
+  var clave = JSON.stringify(lista);
+  if (clave === spotsDibujados) return;   // no rehacer la lista en cada consulta
+  spotsDibujados = clave;
+  var cont = $('listaSpots'); cont.innerHTML = '';
+  if (!lista.length) { cont.innerHTML = '<p class="chico">Todavía no hay spots grabados.</p>'; return; }
+  lista.forEach(function (s) {
+    var fila = document.createElement('div');
+    fila.style.cssText = 'display:flex; gap:8px; align-items:center; padding:8px 0; border-top:1px solid #2a313b';
+    var txt = document.createElement('div'); txt.textContent = '«' + s.texto + '»';
+    txt.style.cssText = 'flex:1; font-size:14px; line-height:1.35';
+    function mini(etq, titulo, fn) {
+      var b = document.createElement('button'); b.textContent = etq; b.title = titulo;
+      b.style.cssText = 'flex:0 0 auto; padding:8px 11px'; b.onclick = fn; return b;
+    }
+    fila.appendChild(txt);
+    fila.appendChild(mini('🎧', 'Escuchar acá', function () { oyente.src = '/spots/' + encodeURIComponent(s.archivo); oyente.play(); }));
+    fila.appendChild(mini('📢', 'Pasarlo en la tele', function () { api('POST', '/api/spots/ya', { id: s.id }).then(pintarEstado); }));
+    fila.appendChild(mini('🗑', 'Borrar', function () {
+      if (confirm('¿Borrar este spot?')) api('POST', '/api/spots/borrar', { id: s.id }).then(pintarEstado);
+    }));
+    cont.appendChild(fila);
+  });
+}
+$('spots').onchange = function () { api('POST', '/api/estado', { spots: this.checked }).then(pintarEstado); };
+$('spotsCada').onchange = function () { api('POST', '/api/estado', { spots_cada: +this.value }).then(pintarEstado); };
+$('spotYa').onclick = function () { api('POST', '/api/spots/ya', {}).then(pintarEstado); };
+$('spotGrabar').onclick = function () {
+  var t = $('spotTexto').value.trim(); if (!t) return;
+  var b = this; b.disabled = true; b.textContent = 'Grabando…';
+  api('POST', '/api/spots/nuevo', { texto: t })
+    .then(function (e) { $('spotTexto').value = ''; pintarEstado(e); $('infoSpots').textContent = 'Listo, ya está en la lista.'; })
+    .catch(function (err) { $('infoSpots').textContent = err.message; })
+    .then(function () { b.disabled = false; b.textContent = 'Grabar'; });
+};
+$('spotTexto').onkeydown = function (ev) { if (ev.key === 'Enter') $('spotGrabar').click(); };
+$('ponerVideo').onclick = function () {
+  var url = $('videoUrl').value.trim(); if (!url) return;
+  api('POST', '/api/estado', { video_url: url }).then(function (e) { $('videoUrl').value = ''; pintarEstado(e); })
+    .catch(function (err) { $('infoVideo').textContent = err.message; });
+};
+$('videoUrl').onkeydown = function (ev) { if (ev.key === 'Enter') $('ponerVideo').click(); };
+$('sacarVideo').onclick = function () {
+  if (!confirm('¿Sacar el video de la tele?')) return;
+  api('POST', '/api/estado', { video_activo: false }).then(pintarEstado);
+};
+$('verDolar').onchange =function () { api('POST', '/api/estado', { ver_dolar: this.checked }).then(pintarEstado); };
+$('wifiQr').onchange =function () { api('POST', '/api/estado', { wifi_qr: this.checked }).then(pintarEstado); };
+$('datos').onchange =function () { api('POST', '/api/estado', { datos: this.checked }).then(pintarEstado); };
+$('animaciones').onchange =function () { api('POST', '/api/estado', { animaciones: this.checked }).then(pintarEstado); };
+Array.prototype.forEach.call(document.querySelectorAll('[data-anim]'), function (b) {
+  b.onclick = function () { api('POST', '/api/estado', { animar: b.dataset.anim }).then(pintarEstado); };
+});
+$('auto').onchange =function () { api('POST', '/api/estado', { auto: this.checked }).then(pintarEstado); };
+var premioElegido = 'aleatorio', opcionesDibujadas = '';
+function pintarPremios(opciones) {
+  var clave = JSON.stringify(opciones) + premioElegido;
+  if (clave === opcionesDibujadas) return;
+  opcionesDibujadas = clave;
+  var cont = $('premiosRuleta'); cont.innerHTML = '';
+  opciones.forEach(function (o) {
+    var l = document.createElement('label'), i = document.createElement('input');
+    i.type = 'radio'; i.name = 'premio'; i.value = o.id; i.checked = o.id === premioElegido;
+    i.onchange = function () { premioElegido = o.id; pintarPremios(opciones); };
+    l.className = i.checked ? 'marcado' : '';
+    l.appendChild(i); l.appendChild(document.createTextNode(o.texto));
+    cont.appendChild(l);
+  });
+}
+function pintarRuleta(r) {
+  if (r.opciones) pintarPremios(r.opciones);
+  // mientras la rueda gira en la tele (unos 5 s) no se adelanta el resultado
+  var girando = r.giro && r.giro.hace < 6;
+  $('girar').disabled = !!girando;
+  $('fija').textContent = r.fija ? 'Ocultar la ruleta' : 'Dejar la ruleta en la tele';
+  $('fija').className = r.fija ? 'elegido' : '';
+  var res = $('resRuleta');
+  if (girando) { res.textContent = 'Girando…'; res.style.color = '#c3c9d2'; }
+  else if (r.giro) { res.textContent = (r.giro.gana ? 'GANÓ: ' : 'Sin premio: ') + r.giro.texto; res.style.color = r.giro.gana ? '#ff7a00' : '#c3c9d2'; }
+  else res.textContent = '';
+  var hist = r.historial.filter(function (g) { return !(girando && g.id === r.giro.id); });
+  $('histRuleta').textContent = hist.length ? 'Últimos giros: ' + hist.map(function (g) {
+    return g.hora + ' ' + (g.gana ? '★ ' : '') + g.texto + (g.elegido ? ' (elegido)' : ''); }).join(' · ') : '';
+  var total = r.gajos.reduce(function (s, g) { return s + g.peso; }, 0), prob = {};
+  r.gajos.forEach(function (g) { prob[g.texto] = (prob[g.texto] || 0) + g.peso; });
+  $('probRuleta').textContent = 'Probabilidades en "Aleatorio": ' + Object.keys(prob).map(function (k) { return k + ' ' + Math.round(prob[k] / total * 1000) / 10 + '%'; }).join(' · ');
+}
+$('girar').onclick = function () {
+  this.disabled = true;
+  var premio = premioElegido;
+  premioElegido = 'aleatorio';  // despues de cada giro vuelve a aleatorio, para no dejar un premio elegido por error
+  api('POST', '/api/ruleta/girar', { premio: premio }).then(pintarEstado).catch(function (e) { $('resRuleta').textContent = e.message; });
+};
+$('fija').onclick = function () { api('POST', '/api/estado', { ruleta_fija: !est.ruleta.fija }).then(pintarEstado); };
+$('apagar').onclick = function () { accionTv(this, '/api/tv/apagar').then(refrescar); };
+$('encender').onclick = function () { accionTv(this, '/api/tv/encender').then(refrescar); };
+$('volumen').oninput = function () { $('volTxt').textContent = this.value + '%'; };
+$('volumen').onchange = function () { api('POST', '/api/tv/volumen', { volumen: +this.value }).then(pintarTv).catch(errorTv); };
+$('guardarMensaje').onclick = function () { api('POST', '/api/estado', { mensaje: $('mensaje').value }).then(pintarEstado); };
+$('mensaje').onkeydown = function (ev) { if (ev.key === 'Enter') $('guardarMensaje').click(); };
+$('recargar').onclick = function () { api('POST', '/api/estado', { recargar: true }).then(pintarEstado); };
+
+function refrescar() { api('GET', '/api/estado').then(pintarEstado).catch(function () {}); }
+refrescar(); consultarTv();
+setInterval(refrescar, 2000); setInterval(consultarTv, 20000);
+</script>
+</body>
+</html>

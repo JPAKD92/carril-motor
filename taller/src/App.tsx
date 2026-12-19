@@ -16,6 +16,7 @@ import { Tareas } from './pages/Tareas'
 import { Cashflow } from './pages/Cashflow'
 import { Descuentos } from './pages/Descuentos'
 import { Logistica } from './pages/Logistica'
+import { TV } from './pages/TV'
 import { Inicio } from './pages/Inicio'
 import { MuniFacturacion } from './pages/MuniFacturacion'
 import { Vencimientos } from './pages/Vencimientos'
@@ -74,6 +75,7 @@ export default function App() {
               <Route path="sitio" element={<AdminRoute><SitioWeb /></AdminRoute>} />
               <Route path="tareas" element={<Tareas />} />
               <Route path="logistica" element={<Logistica />} />
+              <Route path="tv" element={<TV />} />
               <Route path="inicio" element={<Inicio />} />
               <Route path="muni" element={<MuniFacturacion />} />
               <Route path="vencimientos" element={<Vencimientos />} />

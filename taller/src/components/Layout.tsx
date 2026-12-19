@@ -128,7 +128,7 @@ export function Layout() {
   )
 
   return (
-    <div className="min-h-screen">
+    <div className={`min-h-screen ${location.pathname.startsWith('/tv') ? 'bg-[#0b1626]' : ''}`}>
       {/* Sidebar desktop */}
       <aside className={`hidden md:block fixed inset-y-0 left-0 bg-gradient-to-b from-carril-blue-dark to-[#0a2040] text-white z-30 transition-[width] duration-150 ${collapsed ? 'w-14' : 'w-56'}`}>
         {nav(collapsed)}

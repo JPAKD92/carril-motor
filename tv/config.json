@@ -1,0 +1,81 @@
+{
+  "tv_nombre": "Chrome mostrador",
+  "tv_ip": "192.168.5.100",
+  "puerto": 8095,
+  "nombre_red": "tele",
+  "wifi": {
+    "red": "CarrilMotor"
+  },
+  "segundos_por_fondo": 20,
+  "clima": {
+    "lugar": "Bernal",
+    "latitud": -34.72,
+    "longitud": -58.3
+  },
+  "ruleta": {
+    "sin_premio": {
+      "texto": "Seguí participando",
+      "corto": "SEGUÍ PARTICIPANDO",
+      "id": "sin"
+    },
+    "premios": [
+      {
+        "id": "calco",
+        "texto": "Una calco de regalo",
+        "corto": "CALCO",
+        "porcentaje": 9
+      },
+      {
+        "id": "5off",
+        "texto": "5% de descuento",
+        "corto": "5% OFF",
+        "porcentaje": 8
+      },
+      {
+        "id": "gorra",
+        "texto": "Una gorra de regalo",
+        "corto": "GORRA",
+        "porcentaje": 2
+      },
+      {
+        "id": "10off",
+        "texto": "10% de descuento",
+        "corto": "10% OFF",
+        "porcentaje": 5
+      },
+      {
+        "id": "remera",
+        "texto": "Una remera de regalo",
+        "corto": "REMERA",
+        "porcentaje": 1
+      }
+    ]
+  },
+  "radios": [
+    {
+      "id": "aspen",
+      "nombre": "Aspen 102.3",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/ASPEN.mp3"
+    },
+    {
+      "id": "rockandpop",
+      "nombre": "Rock & Pop",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/ROCKANDPOP.mp3"
+    },
+    {
+      "id": "la100",
+      "nombre": "La 100",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/FM999_56.mp3"
+    },
+    {
+      "id": "metro",
+      "nombre": "Metro 95.1",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/METRO.mp3"
+    },
+    {
+      "id": "blue",
+      "nombre": "Blue 100.7",
+      "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/BLUE_FM_100_7.mp3"
+    }
+  ]
+}

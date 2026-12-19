@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Carril TV</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d10; color: #fff;
+    font-family: Roboto, "Segoe UI", Arial, sans-serif; }
+  .capa { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .base { background: radial-gradient(ellipse at 50% 42%, #2a1a0c 0%, #12151a 45%, #07080a 100%); }
+  .fondo { background-size: cover; background-position: center; opacity: 0; transition: opacity 2s; }
+  .fondo.visible { opacity: 1; }
+  .velo { background: linear-gradient(to bottom, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 62%, rgba(0,0,0,.8) 100%);
+    opacity: 0; transition: opacity 2s; }
+  .con-fondos .velo { opacity: 1; }
+
+  /* Sin fotos: logo grande al centro. Con fotos: logo chico arriba a la izquierda. */
+  #logoCaja { position: absolute; left: 50%; top: 45%; width: 56vw; transform: translate(-50%, -50%);
+    transition: all 1.5s; }
+  .con-fondos #logoCaja { left: 5vw; top: 6vh; width: 20vw; transform: none; }
+  #logo { display: block; width: 100%; transform-origin: 50% 90%; }
+
+  /* ---------- animaciones fierreras del logo ---------- */
+  /* 1. Aceleron: tiembla en ralenti, se tira para atras y arranca para adelante */
+  .acelera #logo { animation: acelera 2.6s ease-in-out; }
+  @keyframes acelera {
+    0%   { transform: none; }
+    4%   { transform: translate(.3%, -.4%); }  8% { transform: translate(-.3%, .3%); }
+    12%  { transform: translate(.4%, .2%); }  16% { transform: translate(-.2%, -.4%); }
+    20%  { transform: translate(.3%, .3%); }  24% { transform: translate(-.4%, -.2%); }
+    28%  { transform: translate(.2%, .4%); }  32% { transform: translate(-.3%, -.3%); }
+    40%  { transform: translateX(-3%) skewX(8deg); }
+    52%  { transform: translateX(7%) skewX(-14deg); }
+    64%  { transform: translateX(-1.5%) skewX(5deg); }
+    76%  { transform: translateX(.8%) skewX(-2deg); }
+    100% { transform: none; }
+  }
+  /* 2. Brillo de chapa cromada que barre el logo */
+  #brillo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0;
+    background: linear-gradient(105deg, rgba(255,255,255,0) 40%, rgba(255,255,255,.95) 50%, rgba(255,255,255,0) 60%) no-repeat;
+    background-size: 250% 100%; background-position: 150% 0;
+    -webkit-mask: url(/logo.png) center / 100% 100% no-repeat; mask: url(/logo.png) center / 100% 100% no-repeat; }
+  .brilla #brillo { animation: brillo 1.8s ease-in-out; }
+  @keyframes brillo { 0% { opacity: 1; background-position: 150% 0; } 100% { opacity: 1; background-position: -50% 0; } }
+  /* 3. Chispas de amoladora (las crea el script) */
+  .chispa { position: absolute; width: 2.4vw; height: .32vw; border-radius: 1vw; pointer-events: none;
+    background: linear-gradient(to right, rgba(255,120,0,0), #ffb020 55%, #fff6c0);
+    box-shadow: 0 0 .6vw rgba(255,170,30,.9); }
+  /* 4. Derrape: patina de costado, cola para afuera y humo de cubierta */
+  .derrapa #logo { animation: derrapa 2.8s cubic-bezier(.3, .1, .3, 1); }
+  @keyframes derrapa {
+    0%   { transform: none; }
+    18%  { transform: translateX(-6%) rotate(-1deg); }
+    40%  { transform: translateX(5%) rotate(4deg) skewX(-10deg); }
+    58%  { transform: translateX(-2%) rotate(-2.5deg) skewX(5deg); }
+    74%  { transform: translateX(1%) rotate(1deg); }
+    100% { transform: none; }
+  }
+  .humo { position: absolute; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, rgba(205,210,218,.55) 0%, rgba(205,210,218,0) 68%);
+    animation: humo 2.6s ease-out forwards; }
+  @keyframes humo { 0% { opacity: 0; transform: scale(.3); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -12vh) scale(2.2); } }
+
+  #reloj { position: absolute; right: 5vw; bottom: 15vh; text-align: right; text-shadow: 0 2px 12px rgba(0,0,0,.7); }
+  #hora { font-size: 9vw; font-weight: 800; font-style: italic; line-height: 1; letter-spacing: -.02em; }
+  #fecha { font-size: 2.1vw; color: #ffb066; margin-top: .6vh; }
+  #fecha::first-letter { text-transform: uppercase; }
+
+  #clima { position: absolute; right: 5vw; top: 6vh; display: flex; align-items: center; gap: 1.6vw;
+    text-shadow: 0 2px 10px rgba(0,0,0,.7); opacity: 0; transition: opacity 1s; }
+  #clima.visible { opacity: 1; }
+  #climaIcono { width: 7vw; height: 7vw; filter: drop-shadow(0 .4vh .8vh rgba(0,0,0,.5)); }
+  #climaTemp { font-size: 5.4vw; font-weight: 800; font-style: italic; line-height: 1; }
+  #climaDesc { font-size: 1.7vw; font-weight: 700; }
+  #climaExtra { font-size: 1.45vw; color: #d0d4da; margin-top: .5vh; }
+  #climaExtra b { color: #ffb066; font-weight: 700; }
+
+  /* ---------- dolar (debajo del clima) ---------- */
+  #dolar { position: absolute; right: 5vw; top: 19vh; display: grid; grid-template-columns: auto auto auto;
+    column-gap: 1.4vw; row-gap: .2vh; align-items: baseline; text-align: right;
+    padding: .8vh 1.1vw; background: rgba(10, 12, 16, .55); border-radius: .8vw;
+    text-shadow: 0 2px 8px rgba(0,0,0,.6); opacity: 0; transition: opacity 1s; }
+  #dolar.visible { opacity: 1; }
+  #dolar .cab { font-size: 1.05vw; font-weight: 700; letter-spacing: .1em; color: #8b94a1; }
+  #dolar .cab:first-child { color: #ff7a00; font-weight: 800; text-align: left; }
+  #dolar .casa { font-size: 1.45vw; font-weight: 700; text-align: left; }
+  #dolar .num { font-size: 1.7vw; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #dolar .venta { color: #ffb066; }
+
+  /* ---------- redes (fijo, debajo del QR del wifi) ---------- */
+  #redes { position: absolute; left: 31vw; top: 10vh; display: flex; align-items: center; gap: .9vw;
+    padding: 1vh 1.3vw 1vh .9vw; background: rgba(10, 12, 16, .55); border-radius: .8vw;
+    text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  #redes svg { width: 3vw; height: 3vw; flex: none; }
+  #redesTitulo { font-size: .9vw; font-weight: 800; letter-spacing: .12em; color: #ff7a00; }
+  #redesUser { font-size: 1.9vw; font-weight: 800; color: #fff; line-height: 1.1; }
+
+  /* ---------- QR del wifi (arriba a la izquierda) ---------- */
+  #wifi { position: absolute; left: 5vw; top: 6vh; display: flex; align-items: center; gap: 1.2vw;
+    opacity: 0; transition: opacity 1s, top 1.5s; }
+  #wifi.visible { opacity: 1; }
+  .con-fondos #wifi { top: 19vh; }
+  #wifi img { width: 9.5vw; height: 9.5vw; border-radius: .6vw; background: #fff; padding: .3vw;
+    box-shadow: 0 0 0 .25vw #ff7a00; }
+  #wifiTitulo { font-size: 1.7vw; font-weight: 800; font-style: italic; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+  #wifiTexto { font-size: 1.2vw; color: #d0d4da; margin-top: .4vh; line-height: 1.35; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+  #wifiTexto b { color: #ffb066; }
+
+  /* ---------- datos curiosos / noticias (abajo a la izquierda) ---------- */
+  #dato { position: absolute; left: 5vw; bottom: 14vh; width: 46vw; padding: 1.6vh 1.6vw 1.8vh 1.9vw;
+    background: rgba(10, 12, 16, .62); border-left: .45vw solid #ff7a00; border-radius: 0 .8vw .8vw 0;
+    opacity: 0; transform: translateX(-2vw); transition: opacity .8s, transform .8s; }
+  #dato.visible { opacity: 1; transform: none; }
+  #datoTitulo { font-size: 1.15vw; font-weight: 800; letter-spacing: .14em; color: #ff7a00; }
+  #datoTitulo span { color: #8b94a1; font-weight: 700; letter-spacing: .08em; }
+  #datoTexto { font-size: 1.75vw; line-height: 1.32; margin-top: .9vh; color: #f1f3f6; }
+  #datoBarra { position: absolute; left: 0; bottom: 0; height: .35vh; background: rgba(255, 122, 0, .55); width: 0; }
+  #dato.visible #datoBarra { animation: avance linear forwards; }
+  @keyframes avance { from { width: 0; } to { width: 100%; } }
+
+  #barra { position: absolute; left: 5vw; right: 5vw; bottom: 5.5vh; display: flex; align-items: center;
+    justify-content: space-between; font-size: 2vw; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+  /* mensaje escrito en el control: cartel con borde naranja, bien legible */
+  #mensaje { font-weight: 800; max-width: 62vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 2.8vw; color: #fff; background: rgba(10,12,15,.78); border-left: .6vw solid #ff7a00;
+    padding: 1vh 1.6vw; border-radius: .6vw; box-shadow: 0 1vh 3vh rgba(0,0,0,.5); }
+  #mensaje:empty { display: none; }
+  #sonando { color: #d0d4da; display: flex; align-items: center; }
+  #sonando.oculto { visibility: hidden; }
+  .ecu { display: inline-block; width: .45vw; height: 1.8vw; margin-right: .3vw; background: #ff7a00;
+    transform-origin: bottom; animation: ecu 1s ease-in-out infinite; }
+  .ecu:nth-child(2) { animation-delay: .25s; } .ecu:nth-child(3) { animation-delay: .5s; margin-right: 1vw; }
+  @keyframes ecu { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+  /* ---------- ruleta ---------- */
+  /* liviana para el Chromecast: fondo liso, el resplandor queda quieto en la caja (no gira con la rueda),
+     la rueda es una capa propia (will-change) y mientras gira se oculta todo lo demas */
+  #ruleta { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; visibility: hidden;
+    transition: opacity .25s, visibility .25s; background: #0b0d10; z-index: 20; }
+  #ruleta.visible { opacity: 1; visibility: visible; }
+  #ruedaCaja { position: absolute; left: 5vw; top: 50%; width: 84vh; height: 84vh; margin-top: -42vh;
+    border-radius: 50%; box-shadow: 0 0 0 1vh #ff7a00, 0 0 6vh rgba(255, 122, 0, .3); }
+  #rueda { width: 100%; height: 100%; border-radius: 50%; will-change: transform;
+    transition: transform 4.5s cubic-bezier(.15, .65, .12, 1); }
+  body.con-ruleta > *:not(#ruleta) { visibility: hidden; }
+  #flecha { position: absolute; left: 50%; top: -3.5vh; margin-left: -3vh; width: 0; height: 0;
+    border-left: 3vh solid transparent; border-right: 3vh solid transparent; border-top: 7vh solid #fff;
+    filter: drop-shadow(0 .5vh .6vh rgba(0,0,0,.6)); }
+  #ruletaLado { position: absolute; left: calc(84vh + 10vw); right: 4vw; top: 0; height: 100%;
+    display: flex; flex-direction: column; justify-content: center; }
+  #ruletaLado img { width: 22vw; margin-bottom: 5vh; }
+  #ruletaTitulo { font-size: 3vw; font-weight: 800; font-style: italic; color: #ffb066; letter-spacing: .04em; }
+  #resultado { margin-top: 3vh; min-height: 30vh; opacity: 0; transform: scale(.85); transition: all .5s; }
+  #resultado.visible { opacity: 1; transform: none; }
+  #resGrande { font-size: 6.2vw; font-weight: 800; font-style: italic; line-height: 1.02; }
+  #resChico { font-size: 2.6vw; margin-top: 2vh; color: #d0d4da; }
+  #resultado.gana #resGrande { color: #ff7a00; animation: latir .7s ease-in-out infinite alternate; }
+  #resultado.gana #resChico { color: #fff; font-weight: 700; font-size: 3.4vw; }
+  @keyframes latir { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+  /* ---------- modo video: el video al medio y nuestra info como marco ---------- */
+  /* columnas: izquierda 2-18vw · video 20-80vw (16:9, 14-74vh) · derecha 82-98vw · franja de abajo 77-97vh */
+  /* Sin esquinas redondeadas ni recortes: el Chromecast dibuja el video en una capa de hardware
+     aparte y con mascaras de recorte lo muestra negro. El borde va como sombra, que no recorta. */
+  #video { position: absolute; left: 20vw; top: 14vh; width: 60vw; height: 60vh; display: none;
+    box-shadow: 0 0 0 .35vw #ff7a00, 0 1.5vh 5vh rgba(0,0,0,.7); }
+  #video iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .modo-video #video { display: block; }
+
+  .modo-video #logoCaja, .modo-video.con-fondos #logoCaja { left: 50%; top: 3vh; width: 17vw; transform: translateX(-50%); }
+
+  .modo-video #wifi, .modo-video.con-fondos #wifi { left: 2vw; top: 16vh; width: 16vw; flex-direction: column;
+    align-items: center; text-align: center; gap: 1.2vh; }
+  .modo-video #wifi img { width: 11vw; height: 11vw; }
+  .modo-video #wifiTitulo { font-size: 1.5vw; }
+  .modo-video #wifiTexto { font-size: 1.05vw; }
+
+  .modo-video #reloj { left: 2vw; right: auto; bottom: auto; top: 52vh; width: 16vw; text-align: center; }
+  .modo-video #hora { font-size: 4.6vw; }
+  .modo-video #fecha { font-size: 1.15vw; }
+
+  .modo-video #clima { right: 2vw; top: 16vh; width: 16vw; flex-direction: column; gap: .6vh; text-align: center; }
+  .modo-video #climaIcono { width: 5vw; height: 5vw; }
+  .modo-video #climaTemp { font-size: 3.8vw; }
+  .modo-video #climaDesc { font-size: 1.15vw; }
+  .modo-video #climaExtra { font-size: 1vw; }
+
+  .modo-video #redes, .modo-video.con-fondos #redes { left: 2vw; top: 67vh; width: 16vw; flex-direction: column;
+    gap: .6vh; padding: 1vh .6vw; text-align: center; }
+  .modo-video #redes svg { width: 2.8vw; height: 2.8vw; }
+  .modo-video #redesTitulo { font-size: .8vw; }
+  .modo-video #redesUser { font-size: 1.5vw; }
+  .modo-video #dolar { right: 2vw; top: 49vh; column-gap: .8vw; padding: .8vh .8vw; }
+  .modo-video #dolar .cab { font-size: .85vw; }
+  .modo-video #dolar .casa { font-size: 1.15vw; }
+  .modo-video #dolar .num { font-size: 1.3vw; }
+
+  .modo-video #barra { left: 82vw; right: 2vw; bottom: auto; top: 64vh; flex-direction: column;
+    align-items: center; text-align: center; gap: 1vh; font-size: 1.15vw; }
+  /* con video, el mensaje va como franja grande justo debajo del video */
+  .modo-video #mensaje { position: fixed; left: 20vw; width: 60vw; top: 76vh; max-width: none; white-space: normal;
+    font-size: 2.4vw; padding: 1.2vh 1.4vw; text-align: center; }
+
+  .modo-video #dato { left: 20vw; width: 60vw; bottom: 3vh; padding: 1.2vh 1.4vw 1.4vh 1.6vw; }
+  .modo-video #datoTitulo { font-size: .95vw; }
+  .modo-video #datoTexto { font-size: 1.45vw; margin-top: .6vh; }
+
+  #linea { position: absolute; left: 0; bottom: 0; width: 100%; height: .7vh; background: #ff7a00; }
+</style>
+</head>
+<body>
+<div class="capa base"></div>
+<div class="capa fondo" id="fondoA"></div>
+<div class="capa fondo" id="fondoB"></div>
+<div class="capa velo"></div>
+<div id="logoCaja"><img id="logo" src="/logo.png" alt="Carril Motor"><div id="brillo"></div></div>
+<div id="reloj"><div id="hora"></div><div id="fecha"></div></div>
+<div id="clima">
+  <svg id="climaIcono" viewBox="0 0 64 64"></svg>
+  <div id="climaTemp"></div>
+  <div><div id="climaDesc"></div><div id="climaExtra"></div></div>
+</div>
+<div id="video"><iframe id="videoFrame" allow="autoplay; encrypted-media" title="Video"></iframe></div>
+<div id="dolar"></div>
+<div id="redes">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <defs><linearGradient id="igGrad" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#feda75"/><stop offset=".35" stop-color="#fa7e1e"/>
+      <stop offset=".65" stop-color="#d62976"/><stop offset="1" stop-color="#4f5bd5"/></linearGradient></defs>
+    <rect x="2" y="2" width="44" height="44" rx="12" fill="url(#igGrad)"/>
+    <rect x="11" y="11" width="26" height="26" rx="8" fill="none" stroke="#fff" stroke-width="3.2"/>
+    <circle cx="24" cy="24" r="6.2" fill="none" stroke="#fff" stroke-width="3.2"/>
+    <circle cx="32.4" cy="15.6" r="2" fill="#fff"/>
+  </svg>
+  <div><div id="redesTitulo">SEGUINOS EN NUESTRAS REDES</div><div id="redesUser">@carrilmotor</div></div>
+</div>
+<div id="wifi"><img id="wifiQr" alt=""><div><div id="wifiTitulo">WIFI GRATIS</div>
+  <div id="wifiTexto">Escaneá con la cámara<br>y conectate a <b id="wifiRed"></b></div></div></div>
+<div id="dato"><div id="datoTitulo"></div><div id="datoTexto"></div><div id="datoBarra"></div></div>
+<div id="barra">
+  <div id="mensaje"></div>
+  <div id="sonando" class="oculto"><span class="ecu"></span><span class="ecu"></span><span class="ecu"></span><span id="sonandoTxt"></span></div>
+</div>
+<div id="ruleta">
+  <div id="ruedaCaja"><canvas id="rueda" width="480" height="480"></canvas><div id="flecha"></div></div>
+  <div id="ruletaLado">
+    <img src="/logo.png" alt="">
+    <div id="ruletaTitulo">RULETA DE PREMIOS</div>
+    <div id="resultado"><div id="resGrande"></div><div id="resChico"></div></div>
+  </div>
+</div>
+<div id="linea"></div>
+<audio id="audio"></audio>
+
+<script>
+var est = null, recarga = null, versionPantalla = null, estadoAudio = 'sin musica';
+var audio = document.getElementById('audio');
+var fuenteActual = null, cola = [], reintento = null;
+
+// ---------- reloj ----------
+function reloj() {
+  var d = new Date();
+  document.getElementById('hora').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  document.getElementById('fecha').textContent = d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+reloj(); setInterval(reloj, 5000);
+
+// ---------- fondos ----------
+var fondos = [], iFondo = -1, capaActiva = 'B', timerFondo = null;
+function siguienteFondo() {
+  if (!fondos.length) return;
+  iFondo = (iFondo + 1) % fondos.length;
+  var url = '/fondos/' + encodeURIComponent(fondos[iFondo]);
+  var img = new Image();
+  img.onload = function () {
+    var entra = document.getElementById(capaActiva === 'A' ? 'fondoB' : 'fondoA');
+    var sale = document.getElementById(capaActiva === 'A' ? 'fondoA' : 'fondoB');
+    entra.style.backgroundImage = 'url("' + url + '")';
+    entra.classList.add('visible'); sale.classList.remove('visible');
+    capaActiva = capaActiva === 'A' ? 'B' : 'A';
+  };
+  img.src = url;
+}
+function actualizarFondos(lista, segundos) {
+  if (JSON.stringify(lista) === JSON.stringify(fondos)) return;
+  fondos = lista; iFondo = -1;
+  clearInterval(timerFondo);
+  document.body.classList.toggle('con-fondos', fondos.length > 0);
+  if (!fondos.length) {
+    document.getElementById('fondoA').classList.remove('visible');
+    document.getElementById('fondoB').classList.remove('visible');
+    return;
+  }
+  siguienteFondo();
+  if (fondos.length > 1) timerFondo = setInterval(siguienteFondo, Math.max(8, segundos) * 1000);
+}
+
+// ---------- musica ----------
+function mezclar(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function nombrePista(n) { return n.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' '); }
+function mostrarSonando(txt) {
+  document.getElementById('sonandoTxt').textContent = txt || '';
+  document.getElementById('sonando').classList.toggle('oculto', !txt);
+}
+function reproducir(url, etiqueta) {
+  clearTimeout(reintento);
+  audio.src = url;
+  var p = audio.play();
+  estadoAudio = 'cargando: ' + etiqueta;
+  if (p && p.catch) p.catch(function (e) { estadoAudio = 'error al iniciar: ' + e.name; });
+  audio.dataset.etiqueta = etiqueta;
+}
+function siguientePista() {
+  if (!est || !est.pistas.length) { estadoAudio = 'no hay archivos en la carpeta musica'; mostrarSonando(''); return; }
+  if (!cola.length) cola = mezclar(est.pistas);
+  var n = cola.shift();
+  reproducir('/musica/' + encodeURIComponent(n), nombrePista(n));
+}
+var forzarSonido = /[?&]sonido=1/.test(location.search);  // para probar el audio en otra pantalla
+function hayVideo() { return !!(est && est.video_activo && est.video_id); }
+// En este Chromecast YouTube embebido NO obedece "mudo" ni el volumen: con video puesto suena el video.
+// La radio NUNCA se desconecta por el video: este Chromecast solo deja salir el sonido del video mientras la
+// pantalla tiene un audio propio andando (con silencio en loop sale entrecortado). Con video la radio sigue
+// conectada pero en volumen 0 (ver volumenRadio), y se escucha solo el video.
+function sonidoDelVideo() { return false; }
+function arrancarFuente() {
+  if (ruletaTemporal) { audio.pause(); return; }  // vuelve sola al terminar la ruleta
+  if (!est.musica || !(est.es_tele || forzarSonido) || sonidoDelVideo()) { clearTimeout(reintento); audio.pause(); audio.removeAttribute('src'); estadoAudio = 'sin musica'; mostrarSonando(''); return; }
+  if (est.fuente === 'mp3') { cola = []; siguientePista(); return; }
+  var id = est.fuente.replace('radio:', ''), radio = null;
+  for (var i = 0; i < est.radios.length; i++) if (est.radios[i].id === id) radio = est.radios[i];
+  if (!radio) radio = est.radios[0];
+  reproducir(radio.url, radio.nombre);
+}
+// ---------- spots hablados: baja la radio, habla el locutor, vuelve la radio ----------
+var spot = new Audio(), enSpot = false, ultimoSpotHora = Date.now(), ultimoSpotYa, ultimoSpotId = '', fundido;
+function volumenRadio() { return hayVideo() ? 0 : enSpot ? 0.15 : (ruletaTemporal ? 0.3 : 1); }
+function fundirRadio(destino, ms) {
+  clearInterval(fundido);
+  var desde = audio.volume, pasos = 12, i = 0;
+  fundiendo = true;
+  fundido = setInterval(function () {
+    i++; audio.volume = Math.max(0, Math.min(1, desde + (destino - desde) * i / pasos));
+    if (i >= pasos) { clearInterval(fundido); fundiendo = false; }
+  }, ms / pasos);
+}
+var fundiendo = false;
+function fundidoActivo() { return fundiendo; }
+function pasarSpot(id) {
+  var lista = (est && est.spots_lista) || [];
+  // con video puesto no hay spots: video + radio + voz a la vez es demasiado para el Chromecast (se reinicia)
+  if (enSpot || ruletaTemporal || !lista.length || !(est.es_tele || forzarSonido) || hayVideo()) return;
+  var s = null;
+  for (var i = 0; i < lista.length; i++) if (lista[i].id === id) s = lista[i];
+  if (!s) {  // al azar, sin repetir el ultimo
+    var otros = lista.filter(function (x) { return x.id !== ultimoSpotId; });
+    s = (otros.length ? otros : lista)[Math.floor(Math.random() * (otros.length || lista.length))];
+  }
+  enSpot = true; ultimoSpotId = s.id; ultimoSpotHora = Date.now();
+  estadoSpot = 'hablando: ' + s.texto;
+  fundirRadio(volumenRadio(), 900);
+  var arranque = Date.now();
+  setTimeout(function () {
+    if (!enSpot) return;  // lo cortaron antes de empezar
+    spot.src = '/spots/' + encodeURIComponent(s.archivo);
+    spot.volume = 1;
+    var p = spot.play();
+    if (p && p.catch) p.catch(terminarSpot);
+  }, 900);
+  // El Chromecast a veces no avisa que el audio termino: se vigila el tiempo y, como tope, 25 s.
+  clearInterval(vigiaSpot);
+  vigiaSpot = setInterval(function () {
+    var fin = spot.ended || (spot.duration > 0 && spot.currentTime >= spot.duration - 0.2);
+    if (fin || Date.now() - arranque > 25000) terminarSpot();
+  }, 500);
+}
+var vigiaSpot;
+function terminarSpot() {
+  clearInterval(vigiaSpot);
+  if (!enSpot) return;
+  enSpot = false; estadoSpot = 'último spot ' + new Date().toTimeString().slice(0, 5);
+  fundirRadio(volumenRadio(), 1500);
+}
+function cortarSpot() { if (enSpot) { spot.pause(); terminarSpot(); } }
+
+// Un solo dueño del sonido: o el video, o la radio/música (con sus spots). Se revisa en cada vuelta,
+// no solo cuando algo cambia, así nunca quedan dos sonando a la vez.
+// En este Chromecast el sonido del video de YouTube solo sale mientras la pantalla tiene un audio propio
+// andando (con la radio se oia, sin la radio no). Con video puesto se deja sonando un silencio en loop.
+var silencio = new Audio(); silencio.loop = true;
+function mantenerSilencio() {
+  var hace = hayVideo() && (est.es_tele || forzarSonido);
+  if (hace && silencio.paused) {
+    if (!silencio.src) silencio.src = '/silencio.wav?v=10min';  // 10 min: si fuera corto, el loop corta el video
+    var p = silencio.play(); if (p && p.catch) p.catch(function () {});
+  } else if (!hace && !silencio.paused) silencio.pause();
+}
+function ordenarSonido() {
+  if (!est) return;
+  // con video: radio a 0 al instante y sin mostrar "sonando" (lo que se oye es el video)
+  if (hayVideo() && audio.volume > 0 && !fundidoActivo()) audio.volume = 0;
+  document.getElementById('sonando').style.display = hayVideo() ? 'none' : '';
+  var duenioVideo = sonidoDelVideo();
+  var radioCallada = duenioVideo || !est.musica || !(est.es_tele || forzarSonido);
+  if (radioCallada && !audio.paused) { audio.pause(); }
+  if (radioCallada) clearTimeout(reintento);
+  if (hayVideo() || !(est.es_tele || forzarSonido)) cortarSpot();
+}
+var estadoSpot = '';
+spot.addEventListener('ended', terminarSpot);
+spot.addEventListener('error', terminarSpot);
+function revisarSpots() {
+  if (!est) return;
+  if (ultimoSpotYa === undefined) ultimoSpotYa = est.spot_ya;          // al cargar no repite uno viejo
+  else if (est.spot_ya !== ultimoSpotYa) { ultimoSpotYa = est.spot_ya; pasarSpot(est.spot_ya_id); return; }
+  var cada = Math.max(2, est.spots_cada || 10) * 60000;
+  // solo con la radio sonando de verdad, sin ruleta en pantalla
+  if (est.spots && /^sonando/.test(estadoAudio) && !ruletaTemporal && Date.now() - ultimoSpotHora > cada) pasarSpot();
+}
+
+audio.addEventListener('playing', function () { estadoAudio = 'sonando: ' + audio.dataset.etiqueta; mostrarSonando(audio.dataset.etiqueta); });
+audio.addEventListener('ended', function () { if (est && est.fuente === 'mp3' && !sonidoDelVideo()) siguientePista(); else arrancarFuente(); });
+audio.addEventListener('error', function () {
+  if (!est || !est.musica) return;
+  estadoAudio = 'error de audio, reintentando: ' + audio.dataset.etiqueta;
+  mostrarSonando('');
+  clearTimeout(reintento);
+  reintento = setTimeout(function () { if (est.fuente === 'mp3' && !sonidoDelVideo()) siguientePista(); else arrancarFuente(); }, 10000);
+});
+
+// ---------- animaciones del logo ----------
+var caja = document.getElementById('logoCaja'), animando = false, ultimaAnim = '', ultimoPedido;
+function limpiar(clase, ms, extra) {
+  setTimeout(function () { caja.classList.remove(clase); if (extra) extra(); animando = false; }, ms);
+}
+function chispas() {
+  // salen del pie de la segunda R, como cuando se apoya la amoladora
+  var hechas = [];
+  for (var i = 0; i < 70; i++) {
+    var c = document.createElement('div');
+    c.className = 'chispa';
+    var ang = (195 + Math.random() * 90) * Math.PI / 180, vel = 18 + Math.random() * 28;
+    var dx = Math.cos(ang) * vel, dy = Math.sin(ang) * vel;
+    c.style.left = '62%'; c.style.top = '96%';
+    c.style.transform = 'rotate(' + (ang * 180 / Math.PI) + 'deg)';
+    caja.appendChild(c); hechas.push(c);
+    c.animate([
+      { transform: 'translate(0,0) rotate(' + (ang * 180 / Math.PI) + 'deg)', opacity: 1 },
+      { transform: 'translate(' + dx + 'vw,' + (dy * .6 + 6) + 'vh) rotate(' + (ang * 180 / Math.PI + 25) + 'deg)', opacity: 0 }
+    ], { duration: 700 + Math.random() * 600, delay: Math.random() * 1100, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' });
+  }
+  caja.classList.add('acelera'); // un temblorcito mientras "corta"
+  limpiar('acelera', 2600, function () { hechas.forEach(function (c) { c.remove(); }); });
+}
+function derrape() {
+  caja.classList.add('derrapa');
+  var puffs = [];
+  for (var i = 0; i < 7; i++) {
+    var h = document.createElement('div');
+    h.className = 'humo';
+    h.style.width = h.style.height = (9 + Math.random() * 6) + 'vw';
+    h.style.left = (8 + Math.random() * 30) + '%'; h.style.top = '55%';
+    h.style.setProperty('--dx', (-6 - Math.random() * 8) + 'vw');
+    h.style.animationDelay = (0.25 + i * 0.12) + 's';
+    caja.insertBefore(h, caja.firstChild); puffs.push(h);
+  }
+  limpiar('derrapa', 3600, function () { puffs.forEach(function (h) { h.remove(); }); });
+}
+var ANIMS = {
+  acelera: function () { caja.classList.add('acelera'); limpiar('acelera', 2700); },
+  brillo: function () { caja.classList.add('brilla'); limpiar('brilla', 1900); },
+  chispas: chispas,
+  derrape: derrape
+};
+function animarLogo(nombre) {
+  // con video no se anima el logo: le dejamos el procesador al video
+  if (animando || document.getElementById('ruleta').classList.contains('visible') ||
+      document.body.classList.contains('modo-video')) return;
+  var nombres = Object.keys(ANIMS).filter(function (n) { return n !== ultimaAnim; });
+  nombre = ANIMS[nombre] ? nombre : nombres[Math.floor(Math.random() * nombres.length)];
+  ultimaAnim = nombre; animando = true;
+  ANIMS[nombre]();
+}
+(function programar() {
+  setTimeout(function () { if (!est || est.animaciones !== false) animarLogo(); programar(); }, (45 + Math.random() * 45) * 1000);
+})();
+
+// ---------- datos curiosos y noticias ----------
+var SEG_DATO = 15, datos = [], colaDatos = [], datosVistos = 0, iNoticia = 0, timerDato = null;
+function cargarDatos() { pedir('GET', '/datos_curiosos.json', null, function (lista) { datos = lista; }); }
+cargarDatos();
+function siguienteDato() {
+  var caja = document.getElementById('dato');
+  if (!datos.length) cargarDatos();  // si fallo al arrancar, se reintenta
+  if (!est || est.datos === false || (!datos.length && !(est.noticias || []).length)) { caja.classList.remove('visible'); return; }
+  var item, titulo;
+  // cada tres datos, una noticia (si hay)
+  var noticias = est.noticias || [];
+  if (noticias.length && (datosVistos % 4 === 3 || !datos.length)) {
+    var n = noticias[iNoticia++ % noticias.length];
+    titulo = 'NOTICIA · ' + n.categoria.toUpperCase() + ' <span>· ' + n.fuente + '</span>';
+    item = n.texto;
+  } else {
+    if (!colaDatos.length) colaDatos = mezclar(datos);
+    var d = colaDatos.shift();
+    titulo = (d.tipo === 'record' ? 'RÉCORD' : '¿SABÍAS QUE…?') + ' <span>· ' +
+             (d.zona === 'ar' ? 'AUTOMOVILISMO ARGENTINO' : 'MOTORSPORT MUNDIAL') + '</span>';
+    item = d.texto;
+  }
+  datosVistos++;
+  caja.classList.remove('visible');
+  setTimeout(function () {
+    document.getElementById('datoTitulo').innerHTML = titulo;
+    document.getElementById('datoTexto').textContent = item;
+    var barra = document.getElementById('datoBarra');
+    barra.style.animationDuration = (SEG_DATO - 0.8) + 's';
+    void caja.offsetWidth;  // reinicia la barrita de avance
+    caja.classList.add('visible');
+  }, 800);
+}
+setTimeout(function () { siguienteDato(); timerDato = setInterval(siguienteDato, SEG_DATO * 1000); }, 4000);
+
+// ---------- video de YouTube con marco ----------
+var videoCargado = null, videoConSonido = null, estadoVideo = 'sin video', videoCargadoHora = 0, empujones = 0;
+var ESTADOS_YT = { '-1': 'sin empezar', 0: 'terminado', 1: 'reproduciendo', 2: 'pausado', 3: 'cargando', 5: 'listo' };
+// el reproductor de YouTube avisa por mensajes su estado; lo pasamos al control en el latido
+window.addEventListener('message', function (ev) {
+  if (!/^https:\/\/([\w-]+\.)*youtube(-nocookie)?\.com$/.test(ev.origin || '')) return;
+  var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+  if (d.event === 'onReady') estadoVideo = 'reproductor listo';
+  else if (d.event === 'onError') estadoVideo = 'error de YouTube ' + d.info;
+  else if (d.event === 'infoDelivery' && d.info) {
+    if (d.info.playerState !== undefined) estadoVideo = ESTADOS_YT[d.info.playerState] || ('estado ' + d.info.playerState);
+    if (d.info.muted !== undefined) sonidoVideoInfo.muted = d.info.muted;
+    if (d.info.volume !== undefined) sonidoVideoInfo.volumen = d.info.volume;
+  }
+});
+var sonidoVideoInfo = { muted: null, volumen: null };
+function escucharVideo() {
+  var f = document.getElementById('videoFrame');
+  if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+}
+function comandoVideo(func, args) {
+  var f = document.getElementById('videoFrame');
+  if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [] }), '*');
+}
+function ajustarSonidoVideo() {
+  // fuera de la tele el video va siempre mudo, igual que la radio
+  // se reenvia en cada vuelta (cada 1,5 s): si el reproductor tardo en cargar, la primera orden se pierde
+  // OJO, comprobado en la tele del mostrador (Chromecast viejo): el video SE ESCUCHA cuando se carga mudo y
+  // se le manda "mute", y NO se escucha si se carga con sonido o se le manda "unMute". Va al reves, pero es lo
+  // que anda. Como con video puesto la radio se pausa, siempre se usa la combinacion que suena en la tele.
+  // En cualquier otra pantalla (la PC) esa combinacion lo deja mudo de verdad, que es lo que se quiere ahi.
+  videoConSonido = false;
+  comandoVideo('mute'); comandoVideo('setVolume', [0]);
+  // si a los 8 s sigue "sin empezar" (pasa en la tele vieja), se le pide que arranque; a los 30 s se recarga entero
+  var quieto = /^(sin empezar|reproductor listo|página del video|cargando la página|pausado)/.test(estadoVideo);
+  var espera = Date.now() - videoCargadoHora;
+  if (quieto && espera > 8000 && empujones < 4) { empujones++; comandoVideo('playVideo'); }
+  else if (quieto && espera > 30000) { videoCargado = null; aplicarVideo(); }
+}
+function aplicarVideo() {
+  var activo = !!(est.video_activo && est.video_id), f = document.getElementById('videoFrame');
+  document.body.classList.toggle('modo-video', activo);
+  if (!activo) {
+    if (videoCargado) { f.onload = null; f.src = 'about:blank'; videoCargado = null; videoConSonido = null; }
+    estadoVideo = 'sin video';
+    return;
+  }
+  escucharVideo();
+  // siempre se carga con mute=1: ver ajustarSonidoVideo (en la tele asi es como suena)
+  var claveVideo = est.video_id + '|' + (est.video_vez || 0);
+  if (ruletaTemporal) return;  // mientras gira la ruleta el video queda descargado; vuelve al terminar
+  if (videoCargado !== claveVideo) {
+    videoCargadoHora = Date.now(); empujones = 0;
+    videoCargado = claveVideo; videoConSonido = null;
+    var id = est.video_id;
+    f.src = 'https://www.youtube.com/embed/' + id + '?autoplay=1&mute=1&controls=0&rel=0&playsinline=1' +
+            '&enablejsapi=1&loop=1&playlist=' + id + '&origin=' + encodeURIComponent(location.origin);
+    estadoVideo = 'cargando la página del video';
+    f.onload = function () { estadoVideo = 'página del video cargada'; escucharVideo(); setTimeout(ajustarSonidoVideo, 1500); };
+  }
+  ajustarSonidoVideo();
+}
+
+// ---------- dolar ----------
+var dolarDibujado = '';
+function pesos(n) { return '$' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function aplicarDolar(d, ver) {
+  var caja = document.getElementById('dolar');
+  if (!d || ver === false) { caja.classList.remove('visible'); return; }
+  var clave = JSON.stringify(d);
+  if (clave !== dolarDibujado) {
+    dolarDibujado = clave;
+    var h = '<div class="cab">DÓLAR</div><div class="cab">COMPRA</div><div class="cab">VENTA</div>';
+    [['oficial', 'Oficial'], ['blue', 'Blue']].forEach(function (c) {
+      h += '<div class="casa">' + c[1] + '</div><div class="num">' + pesos(d[c[0]].compra) +
+           '</div><div class="num venta">' + pesos(d[c[0]].venta) + '</div>';
+    });
+    caja.innerHTML = h;
+  }
+  caja.classList.add('visible');
+}
+
+// ---------- clima ----------
+var PARTES = {
+  sol: '<circle cx="32" cy="32" r="12" fill="#ffc400"/><g stroke="#ffc400" stroke-width="4" stroke-linecap="round">' +
+       '<line x1="32" y1="6" x2="32" y2="13"/><line x1="32" y1="51" x2="32" y2="58"/><line x1="6" y1="32" x2="13" y2="32"/><line x1="51" y1="32" x2="58" y2="32"/>' +
+       '<line x1="13.6" y1="13.6" x2="18.5" y2="18.5"/><line x1="45.5" y1="45.5" x2="50.4" y2="50.4"/><line x1="13.6" y1="50.4" x2="18.5" y2="45.5"/><line x1="45.5" y1="18.5" x2="50.4" y2="13.6"/></g>',
+  solChico: '<circle cx="22" cy="22" r="10" fill="#ffc400"/><g stroke="#ffc400" stroke-width="3.5" stroke-linecap="round"><line x1="22" y1="4" x2="22" y2="8"/><line x1="4" y1="22" x2="8" y2="22"/><line x1="9.3" y1="9.3" x2="12.1" y2="12.1"/><line x1="34.7" y1="9.3" x2="31.9" y2="12.1"/></g>',
+  luna: '<path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="#e8ecf2"/>',
+  lunaChica: '<path d="M26 6a16 16 0 1 0 10 25A13 13 0 0 1 26 6z" fill="#e8ecf2"/>',
+  nube: '<path d="M18 50h30a11 11 0 0 0 0-22 15 15 0 0 0-29-3A12.5 12.5 0 0 0 18 50z" fill="#e8ecf2"/>',
+  nubeGris: '<path d="M18 42h30a11 11 0 0 0 0-22 15 15 0 0 0-29-3A12.5 12.5 0 0 0 18 42z" fill="#aab1bb"/>',
+  gotas: '<g stroke="#5ab4ff" stroke-width="4" stroke-linecap="round"><line x1="22" y1="48" x2="19" y2="57"/><line x1="33" y1="48" x2="30" y2="57"/><line x1="44" y1="48" x2="41" y2="57"/></g>',
+  rayo: '<path d="M34 42l-8 12h7l-4 9 12-14h-7l4-7z" fill="#ffc400"/>',
+  copos: '<g fill="#fff"><circle cx="22" cy="52" r="3"/><circle cx="33" cy="57" r="3"/><circle cx="44" cy="52" r="3"/></g>',
+  niebla: '<g stroke="#aab1bb" stroke-width="4" stroke-linecap="round"><line x1="10" y1="24" x2="54" y2="24"/><line x1="14" y1="34" x2="50" y2="34"/><line x1="10" y1="44" x2="54" y2="44"/></g>'
+};
+var ICONOS = {
+  sol: PARTES.sol, luna: PARTES.luna, nube: PARTES.nube, niebla: PARTES.niebla,
+  solnube: PARTES.solChico + PARTES.nube, lunanube: PARTES.lunaChica + PARTES.nube,
+  lluvia: PARTES.nubeGris + PARTES.gotas, tormenta: PARTES.nubeGris + PARTES.rayo, nieve: PARTES.nubeGris + PARTES.copos
+};
+function aplicarClima(c) {
+  var caja = document.getElementById('clima');
+  if (!c) { caja.classList.remove('visible'); return; }
+  document.getElementById('climaIcono').innerHTML = ICONOS[c.icono] || PARTES.nube;
+  document.getElementById('climaTemp').textContent = c.temp + '°';
+  document.getElementById('climaDesc').textContent = c.desc + (c.lugar ? ' · ' + c.lugar : '');
+  document.getElementById('climaExtra').innerHTML = 'Máx <b>' + c.max + '°</b> · Mín <b>' + c.min + '°</b>' +
+    (c.lluvia >= 20 ? ' · Lluvia <b>' + c.lluvia + '%</b>' : '');
+  caja.classList.add('visible');
+}
+
+// ---------- ruleta ----------
+var gajosDibujados = '', ultimoGiro, rotacion = 0, ruletaFija = false, ruletaTemporal = false, t1, t2, t3;
+function dibujarRueda(gajos) {
+  var c = document.getElementById('rueda'), x = c.getContext('2d'), R = 240, rad = Math.PI / 180;
+  x.clearRect(0, 0, 480, 480);
+  gajos.forEach(function (g) {
+    var a0 = (g.inicio - 90) * rad, a1 = (g.inicio + g.grados - 90) * rad;
+    x.beginPath(); x.moveTo(R, R); x.arc(R, R, R, a0, a1); x.closePath();
+    x.fillStyle = g.color; x.fill();
+    x.strokeStyle = '#0b0d10'; x.lineWidth = 2; x.stroke();
+    x.save();
+    x.translate(R, R); x.rotate((g.inicio + g.grados / 2 - 90) * rad);
+    x.fillStyle = g.gana ? '#1a0f00' : '#aab1bb';
+    // los gajos finitos (premios poco probables) llevan letra mas chica para no pisar a los vecinos
+    var alto = R * 0.72 * g.grados * rad, tam = Math.max(8, Math.min(g.gana ? 23 : 14, alto * 0.8));
+    x.font = (g.gana ? '800 ' : '700 ') + tam.toFixed(1) + 'px Roboto, "Segoe UI", Arial, sans-serif';
+    x.textAlign = 'right'; x.textBaseline = 'middle';
+    x.fillText(g.corto, R - 15, 0);
+    x.restore();
+  });
+  x.beginPath(); x.arc(R, R, 35, 0, 2 * Math.PI); x.fillStyle = '#0b0d10'; x.fill();
+  x.lineWidth = 5; x.strokeStyle = '#ff7a00'; x.stroke();
+}
+function verRuleta() { document.getElementById('ruleta').classList.toggle('visible', ruletaFija || ruletaTemporal); }
+function girarRueda(g) {
+  var res = document.getElementById('resultado');
+  clearTimeout(t1); clearTimeout(t2); clearTimeout(t3);
+  res.className = '';
+  ruletaTemporal = true; verRuleta();
+  pausarParaRuleta();
+  t1 = setTimeout(function () {   // un instante para que aparezca la rueda y largarla
+    rotacion = Math.ceil(rotacion / 360) * 360 + 5 * 360 + (360 - g.angulo);
+    document.getElementById('rueda').style.transform = 'rotate(' + rotacion + 'deg)';
+    medirGiro();
+  }, 250);
+  t2 = setTimeout(function () {
+    document.getElementById('resGrande').textContent = g.gana ? '¡GANASTE!' : g.texto;
+    document.getElementById('resChico').textContent = g.gana ? g.texto : '¡Gracias por jugar!';
+    res.className = g.gana ? 'visible gana' : 'visible';
+  }, 4800);
+  t3 = setTimeout(function () {
+    ruletaTemporal = false; verRuleta(); if (!ruletaFija) res.className = '';
+    reanudarTrasRuleta();
+  }, 15000);
+}
+// mide cuantos cuadros por segundo dibuja la tele mientras gira (se informa en el latido)
+var estadoRuleta = '';
+function medirGiro() {
+  var cuadros = 0, t0 = performance.now(), peor = 0, antes = t0;
+  (function paso(ahora) {
+    cuadros++; if (ahora - antes > peor) peor = ahora - antes; antes = ahora;
+    if (ahora - t0 < 4500) requestAnimationFrame(paso);
+    else estadoRuleta = 'ruleta ' + new Date().toTimeString().slice(0, 5) + ': ' + Math.round(cuadros * 1000 / (ahora - t0)) +
+                        ' cuadros/s, peor salto ' + Math.round(peor) + ' ms';
+  })(t0);
+}
+// Mientras gira, el Chromecast no tiene que hacer nada mas: se pausan radio, spot y video y se oculta el resto
+function pausarParaRuleta() {
+  document.body.classList.add('con-ruleta');
+  cortarSpot(); clearTimeout(reintento); audio.pause();
+  if (videoCargado) {   // el video se descarga del todo: pausado igual le sigue pesando al Chromecast
+    var f = document.getElementById('videoFrame'); f.onload = null; f.src = 'about:blank';
+    videoCargado = null; estadoVideo = 'descargado por la ruleta';
+  }
+}
+function reanudarTrasRuleta() {
+  document.body.classList.remove('con-ruleta');
+  if (hayVideo()) aplicarVideo();  // se vuelve a cargar, al vivo
+  arrancarFuente();
+}
+function aplicarRuleta(r) {
+  var clave = JSON.stringify(r.gajos);
+  if (clave !== gajosDibujados) { gajosDibujados = clave; dibujarRueda(r.gajos); }
+  var id = r.giro ? r.giro.id : 0;
+  if (ultimoGiro === undefined) ultimoGiro = id;          // al cargar no repite un giro viejo
+  else if (id !== ultimoGiro) { ultimoGiro = id; if (r.giro) girarRueda(r.giro); }
+  if (ruletaFija && !r.fija) document.getElementById('resultado').className = '';
+  ruletaFija = r.fija; verRuleta();
+}
+
+// ---------- sincronizacion con el control ----------
+function pedir(metodo, url, cuerpo, ok) {
+  var x = new XMLHttpRequest();
+  x.open(metodo, url); x.timeout = 8000;
+  x.setRequestHeader('Content-Type', 'application/json');
+  x.onload = function () { if (ok && x.status === 200) ok(JSON.parse(x.responseText)); };
+  x.send(cuerpo ? JSON.stringify(cuerpo) : null);
+}
+function aplicar(nuevo) {
+  if (recarga !== null && (nuevo.recarga !== recarga || nuevo.version_pantalla !== versionPantalla)) { location.reload(); return; }
+  recarga = nuevo.recarga; versionPantalla = nuevo.version_pantalla;
+  var clave = nuevo.musica + '|' + nuevo.fuente + '|' + nuevo.es_tele;  // poner/sacar video no corta la radio
+  est = nuevo;
+  document.getElementById('mensaje').textContent = nuevo.mensaje || '';
+  actualizarFondos(nuevo.fondos, nuevo.segundos_por_fondo);
+  if (clave !== fuenteActual) { fuenteActual = clave; arrancarFuente(); }
+  aplicarClima(nuevo.clima);
+  aplicarDolar(nuevo.dolar, nuevo.ver_dolar);
+  aplicarVideo();
+  var cajaWifi = document.getElementById('wifi'), mostrarWifi = !!nuevo.wifi_red && nuevo.wifi_qr !== false;
+  if (mostrarWifi && !document.getElementById('wifiQr').getAttribute('src')) {
+    document.getElementById('wifiQr').src = '/wifi.svg?v=' + nuevo.version_pantalla;
+    document.getElementById('wifiRed').textContent = nuevo.wifi_red;
+  }
+  cajaWifi.classList.toggle('visible', mostrarWifi);
+  if (ultimoPedido === undefined) ultimoPedido = nuevo.animar;
+  else if (nuevo.animar !== ultimoPedido) { ultimoPedido = nuevo.animar; animarLogo(nuevo.animar_cual); }
+  aplicarRuleta(nuevo.ruleta);
+  ordenarSonido();
+  revisarSpots();
+}
+function ciclo() {
+  pedir('GET', '/api/estado', null, aplicar);
+  vigilarRadio();
+  pedir('POST', '/api/latido', { audio: estadoAudio + ' · vol=' + audio.volume.toFixed(2) + ' t=' + Math.round(audio.currentTime) +
+                                   (silencio.paused ? '' : ' · silencio t=' + Math.round(silencio.currentTime)) +
+                                   (estadoSpot ? ' · spot: ' + estadoSpot : '') + (estadoRuleta ? ' · ' + estadoRuleta : ''), pantalla: innerWidth + 'x' + innerHeight,
+                                 video: estadoVideo + (document.body.classList.contains('modo-video') ?
+                                   ' · mudo=' + sonidoVideoInfo.muted + ' vol=' + sonidoVideoInfo.volumen : ''),
+                                 ua: navigator.userAgent, inst: INSTANCIA });
+}
+// La radio por internet a veces se cuelga sin avisar (sigue "sonando" pero no avanza):
+// si en 12 s no avanzó, se reengancha. Y si quedó bajita sin spot ni ruleta, vuelve al volumen normal.
+var radioUltimoT = -1, radioQuietaDesde = 0;
+function vigilarRadio() {
+  if (!est || audio.paused || !audio.src) { radioQuietaDesde = 0; return; }
+  if (!fundidoActivo() && Math.abs(audio.volume - volumenRadio()) > 0.01) audio.volume = volumenRadio();
+  if (audio.currentTime !== radioUltimoT) { radioUltimoT = audio.currentTime; radioQuietaDesde = 0; return; }
+  if (!radioQuietaDesde) radioQuietaDesde = Date.now();
+  else if (Date.now() - radioQuietaDesde > 12000) {
+    radioQuietaDesde = 0; estadoAudio = 'radio colgada, reenganchando';
+    if (est.fuente === 'mp3') siguientePista(); else arrancarFuente();
+  }
+}
+// Aviso instantaneo: queda una consulta esperando en el control y vuelve apenas cambia algo
+var vCambios = -1;
+function esperarCambios() {
+  var x = new XMLHttpRequest();
+  x.open('GET', '/api/espera?v=' + vCambios); x.timeout = 30000;
+  x.onload = function () {
+    var r = null; try { r = JSON.parse(x.responseText); } catch (e) {}
+    if (r) { if (vCambios !== -1 && r.v !== vCambios) pedir('GET', '/api/estado', null, aplicar); vCambios = r.v; }
+    setTimeout(esperarCambios, r ? 50 : 3000);
+  };
+  x.onerror = x.ontimeout = function () { setTimeout(esperarCambios, 3000); };
+  x.send();
+}
+esperarCambios();
+var INSTANCIA =Math.random().toString(36).slice(2, 8);  // para detectar si quedaron dos pantallas andando
+ciclo(); setInterval(ciclo, 3000);  // cada 3 s: menos trabajo para el Chromecast
+</script>
+</body>
+</html>
