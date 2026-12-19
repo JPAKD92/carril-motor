@@ -20,8 +20,13 @@ interface Estado {
 interface Premio { id: string; texto: string; corto: string; porcentaje: number; orden: number }
 interface Giro { id: number; texto: string; gana: boolean; elegido: boolean; creado: string; premio_id: string }
 interface Producto { id: string; storage_path: string; texto: string; orden: number; activo: boolean }
+interface Externos {
+  dolar: { oficial: { compra: number; venta: number }; blue: { compra: number; venta: number }; hora: string } | null
+  noticias: unknown[]; noticias_hora?: string
+}
 interface Latido { datos: { audio?: string; video?: string; avisos?: string; productos?: string }; t: string }
 
+const pesos = (n: number) => '$' + Math.round(n).toLocaleString('es-AR')
 const urlProducto = (p: string) => supabase.storage.from('tv').getPublicUrl(p).data.publicUrl
 
 function idYoutube(url: string): string | null {
@@ -84,6 +89,8 @@ export function TV() {
   const [latido, setLatido] = useState<Latido | null>(null)
   const [ahora, setAhora] = useState(() => Date.now())
   const [error, setError] = useState('')
+  const [externos, setExternos] = useState<Externos | null>(null)
+  const [totalDatos, setTotalDatos] = useState<number | null>(null)
 
   const [castOk, setCastOk] = useState<boolean | null>(null)
   const [, setConectado] = useState(false)  // si este navegador tiene la tele conectada
@@ -118,6 +125,9 @@ export function TV() {
 
   useEffect(() => {
     cargarEstado(); cargarGiros(); cargarProductos(); cargarLatido()
+    // lo mismo que ve la tele: dólar y noticias (función tv-datos) y los datos curiosos
+    supabase.functions.invoke('tv-datos').then(({ data }) => { if (data) setExternos(data as Externos) })
+    fetch('/tv/datos_curiosos.json').then(r => r.json()).then((l: unknown[]) => setTotalDatos(l.length)).catch(() => {})
     supabase.from('tv_premios').select('*').order('orden').then(({ data }) => setPremios((data ?? []) as Premio[]))
     const canal = supabase.channel('tv-control')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_estado' }, () => cargarEstado())
@@ -454,8 +464,18 @@ export function TV() {
         <div className={titulo}><Settings2 size={18} /> Qué se ve</div>
         <div className="space-y-2.5">
           {check('ver_dolar', 'Dólar oficial y blue debajo del clima (se actualiza cada 30 minutos)')}
+          <p className="text-xs text-slate-500 pl-6 -mt-1">
+            {externos?.dolar
+              ? `Oficial ${pesos(externos.dolar.oficial.compra)} / ${pesos(externos.dolar.oficial.venta)} · Blue ${pesos(externos.dolar.blue.compra)} / ${pesos(externos.dolar.blue.venta)} (actualizado ${externos.dolar.hora})`
+              : 'Todavía no se cargó la cotización.'}
+          </p>
           {check('wifi_qr', `QR para conectarse al wifi${est.wifi_red ? ' ' + est.wifi_red : ''}`)}
           {check('datos', 'Datos curiosos, récords y noticias de automovilismo (cambian cada 15 segundos)')}
+          <p className="text-xs text-slate-500 pl-6 -mt-1">
+            {totalDatos ?? '…'} datos curiosos y récords · {externos
+              ? (externos.noticias.length ? `${externos.noticias.length} noticias (actualizadas a las ${externos.noticias_hora}, se revisan cada 30 min)` : 'noticias: todavía no se cargaron')
+              : 'noticias: cargando…'}
+          </p>
         </div>
         <button onClick={() => cambiar({ recarga: (est.recarga || 0) + 1 })} className={`${btnNormal} mt-4`}>
           <RefreshCw size={16} /> Recargar la pantalla de la tele

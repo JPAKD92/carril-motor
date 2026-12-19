@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Carril TV</title>
-<!-- Pantalla del Chromecast del mostrador. Vive en la suite (Vercel) y toma todo de Supabase:
+<!-- Pantalla del Chromecast del mostrador (se actualiza sola al publicar). Vive en la suite (Vercel) y toma todo de Supabase:
      no depende de ninguna PC. La pone en la tele el botón "Encender CARRIL TV" de la suite (/tv).
      Solo suena con ?tele=1 (la URL que se manda a la tele); abierta en otra pantalla queda muda. -->
 <style>
@@ -658,6 +658,24 @@ function conectarAvisos() {
 }
 cargarTodo(); conectarAvisos();
 setInterval(cargarTodo, 60000);
+
+// ---------- actualizacion sola: si se publico una pantalla nueva, la tele se recarga ----------
+// Cada 5 min mira la marca de version (ETag) que da Vercel; espera a que no haya ruleta ni productos en pantalla.
+var miVersion = null, hayNueva = false;
+function revisarVersion() {
+  if (hayNueva) { if (!ruletaTemporal && !enProductos) location.reload(); return; }
+  var x = new XMLHttpRequest();
+  x.open('HEAD', '/tv/pantalla.html?v=' + Date.now()); x.timeout = 15000;
+  x.onload = function () {
+    var v = x.status === 200 && (x.getResponseHeader('ETag') || x.getResponseHeader('Last-Modified'));
+    if (!v) return;
+    if (miVersion === null) miVersion = v;
+    else if (v !== miVersion) { hayNueva = true; revisarVersion(); }
+  };
+  x.send();
+}
+revisarVersion(); setInterval(revisarVersion, 5 * 60000);
+setInterval(function () { if (hayNueva) revisarVersion(); }, 10000);
 
 // ---------- latido: la tele avisa a la suite que está viva y qué suena ----------
 function latir() {
