@@ -262,9 +262,14 @@ function pedir(metodo, ruta, cuerpo, ok, falla) {
 }
 
 // ---------- reloj ----------
+// Solo se escribe cuando cambia el minuto: con video, cada vez que algo se redibuja el Chromecast viejo
+// vuelve a dibujar todo el marco y parpadea.
+var horaDibujada = '';
 function reloj() {
-  var d = new Date();
-  document.getElementById('hora').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  var d = new Date(), hora = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  if (hora === horaDibujada) return;
+  horaDibujada = hora;
+  document.getElementById('hora').textContent = hora;
   document.getElementById('fecha').textContent = d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 reloj(); setInterval(reloj, 5000);
@@ -337,7 +342,7 @@ function cargarExternos() {
 cargarExternos();
 
 // ---------- datos curiosos y noticias ----------
-var SEG_DATO = 15, datos = [], colaDatos = [], datosVistos = 0, iNoticia = 0;
+var datoCambiado = 0, SEG_DATO = 15, datos = [], colaDatos = [], datosVistos = 0, iNoticia = 0;
 function cargarDatos() {
   var x = new XMLHttpRequest(); x.open('GET', '/tv/datos_curiosos.json');
   x.onload = function () { try { datos = JSON.parse(x.responseText); } catch (e) {} };
@@ -349,6 +354,8 @@ function siguienteDato() {
   var noticias = externos.noticias || [];
   if (!datos.length) cargarDatos();
   if (!est || est.datos === false || (!datos.length && !noticias.length)) { caja.classList.remove('visible'); return; }
+  // con video: uno por minuto en vez de cada 15 s, y sin sacar el recuadro (menos parpadeos)
+  if (hayVideo() && caja.classList.contains('visible') && Date.now() - datoCambiado < 58000) return;
   var item, titulo;
   if (noticias.length && (datosVistos % 4 === 3 || !datos.length)) {  // cada tres datos, una noticia
     var n = noticias[iNoticia++ % noticias.length];
@@ -362,7 +369,8 @@ function siguienteDato() {
     item = d.texto;
   }
   datosVistos++;
-  if (hayVideo() && caja.classList.contains('visible')) {   // con video: cambia el texto sin sacar el recuadro
+  datoCambiado = Date.now();
+  if (hayVideo() && caja.classList.contains('visible')) {
     document.getElementById('datoTitulo').innerHTML = titulo;
     document.getElementById('datoTexto').textContent = item;
     return;
