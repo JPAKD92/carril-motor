@@ -367,9 +367,9 @@ export function TV() {
           <span className="text-sm w-10 text-right">{est.mudo ? '0' : volumenEdit ?? est.volumen ?? 100}%</span>
         </div>
         <p className="text-xs text-slate-500 mt-1">Si al 100% sigue bajo, subí el volumen con el control remoto de la tele. El sonido de los videos de YouTube se maneja solo con el control remoto.</p>
-        {(conVideo || conectado) && (
+        {(
           <div className="mt-4 pt-4 border-t border-[#24385a]">
-            <div className="text-sm font-semibold text-slate-200 mb-2">Volumen de la tele {conVideo && <span className="font-normal text-slate-400">· es el que baja el video</span>}</div>
+            <div className="text-sm font-semibold text-slate-200 mb-2">Volumen de la tele <span className="font-normal text-slate-400">· el general, también baja el video</span></div>
             {conectado && volTele !== null ? (
               <div className="flex items-center gap-3">
                 <button onClick={silenciarTele} title={mudoTele ? 'Activar el sonido' : 'Silenciar la tele'}

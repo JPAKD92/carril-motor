@@ -78,9 +78,15 @@
   #datoTitulo { font-size: 1.15vw; font-weight: 800; letter-spacing: .14em; color: #ff7a00; }
   #datoTitulo span { color: #8b94a1; font-weight: 700; letter-spacing: .08em; }
   #datoTexto { font-size: 1.75vw; line-height: 1.32; margin-top: .9vh; color: #f1f3f6; }
-  #datoBarra { position: absolute; left: 0; bottom: 0; height: .35vh; background: rgba(255, 122, 0, .55); width: 0; }
+  /* la barrita crece con transform (no con width): asi no redibuja la pantalla en cada cuadro */
+  #datoBarra { position: absolute; left: 0; bottom: 0; height: .35vh; background: rgba(255, 122, 0, .55); width: 100%;
+    transform: scaleX(0); transform-origin: left; }
   #dato.visible #datoBarra { animation: avance linear forwards; }
-  @keyframes avance { from { width: 0; } to { width: 100%; } }
+  @keyframes avance { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  /* Con video, el Chromecast viejo redibuja todo el marco cuando algo entra o sale con fundido encima de la
+     capa del video: ahi el dato cambia de golpe y sin barrita. */
+  .modo-video #dato { transition: none; }
+  .modo-video #datoBarra { display: none; }
 
   #barra { position: absolute; left: 5vw; right: 5vw; bottom: 5.5vh; display: flex; align-items: center;
     justify-content: space-between; font-size: 2vw; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
@@ -356,6 +362,11 @@ function siguienteDato() {
     item = d.texto;
   }
   datosVistos++;
+  if (hayVideo() && caja.classList.contains('visible')) {   // con video: cambia el texto sin sacar el recuadro
+    document.getElementById('datoTitulo').innerHTML = titulo;
+    document.getElementById('datoTexto').textContent = item;
+    return;
+  }
   caja.classList.remove('visible');
   setTimeout(function () {
     document.getElementById('datoTitulo').innerHTML = titulo;
