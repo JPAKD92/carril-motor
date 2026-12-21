@@ -26,6 +26,53 @@ interface Externos {
 }
 interface Latido { datos: { audio?: string; video?: string; avisos?: string; productos?: string }; t: string }
 
+// ---------- cartel con lo que pasa en la tele (lo manda la pantalla cada 30 s y al cambiar algo) ----------
+type Tono = 'ok' | 'aviso' | 'mal' | 'nada'
+const COLOR: Record<Tono, string> = { ok: 'text-green-400', aviso: 'text-amber-300', mal: 'text-red-400', nada: 'text-slate-400' }
+function hace(ms: number) {
+  const s = Math.round(ms / 1000)
+  return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.round(s / 60)} min` : `desde las ${new Date(Date.now() - ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`
+}
+function leerVideo(v: string, recargas: number): [Tono, string] {
+  const r = recargas ? ` · se recargó ${recargas} ${recargas === 1 ? 'vez' : 'veces'}` : ''
+  if (v.startsWith('reproduciendo')) return ['ok', 'Video reproduciéndose' + r]
+  if (v.startsWith('error de YouTube')) return ['mal', `YouTube no deja pasar este video (${v.replace('error de YouTube ', 'error ')}). Probá con otro link.`]
+  if (v.startsWith('cargando')) return ['aviso', 'Video cargando (se frenó un momento)…']
+  if (v.startsWith('pausado')) return ['aviso', 'Video pausado: si sigue así, se recarga solo en un minuto' + r]
+  if (v.startsWith('terminado')) return ['aviso', 'El video terminó']
+  if (v.startsWith('descargado por la ruleta')) return ['nada', 'Video en pausa mientras gira la ruleta']
+  return ['aviso', 'Video en negro: se está recargando solo… si sigue así más de un minuto, volvé a pegar el link' + r]
+}
+function leerRadio(a: string, conVideo: boolean, mudo: boolean): [Tono, string] {
+  const nombre = (a.split(': ')[1] ?? '').split(' ·')[0]
+  if (a.startsWith('sin musica')) return ['nada', 'Música apagada']
+  if (conVideo) return ['nada', 'Radio en silencio (suena el video)']
+  if (a.startsWith('sonando')) return [mudo ? 'aviso' : 'ok', `Radio: ${nombre}${mudo ? ' (silenciada)' : ''}`]
+  if (a.startsWith('cargando')) return ['aviso', `Conectando la radio ${nombre}…`]
+  if (a.startsWith('radio colgada')) return ['aviso', 'La radio se colgó: reenganchando…']
+  if (a.startsWith('error')) return ['mal', 'La radio no conecta: reintentando cada 10 s. Si sigue, probá otra radio.']
+  return ['nada', a.split(' ·')[0]]
+}
+function EstadoTele({ latido, viva, est, ahora }: { latido: Latido | null; viva: boolean; est: Estado; ahora: number }) {
+  if (!latido || !viva) return (
+    <div className="mt-3 text-sm rounded-lg border border-[#24385a] bg-[#0b1626] p-3">
+      <div className="text-slate-300">○ La tele no está mostrando Carril TV{latido ? ` (última señal ${hace(ahora - Date.parse(latido.t))})` : ''}.</div>
+      <div className="text-xs text-slate-500 mt-1">Puede estar apagada o el Chromecast con otra cosa. Para ponerla, tocá <b>Encender CARRIL TV</b>.</div>
+    </div>)
+  const d = latido.datos
+  const conVideo = !!(est.video_activo && est.video_id)
+  const recargas = Number((d.video ?? '').match(/recargas del video: (\d+)/)?.[1] ?? 0)
+  const filas: [Tono, string][] = [['ok', `La tele está mostrando Carril TV · última señal ${hace(ahora - Date.parse(latido.t))}`]]
+  if (conVideo) filas.push(leerVideo(d.video ?? '', recargas))
+  filas.push(leerRadio(d.audio ?? '', conVideo, !!est.mudo))
+  if (d.productos === 'mostrando') filas.push(['nada', 'Mostrando fotos de productos'])
+  if (d.avisos && d.avisos !== 'conectado') filas.push(['aviso', 'La tele perdió la conexión rápida: los cambios le llegan dentro del minuto'])
+  return (
+    <div className="mt-3 text-sm rounded-lg border border-[#24385a] bg-[#0b1626] p-3 space-y-1">
+      {filas.map(([tono, txt], i) => <div key={i} className={COLOR[tono]}>{tono === 'ok' ? '●' : tono === 'mal' ? '✕' : tono === 'aviso' ? '◐' : '○'} {txt}</div>)}
+    </div>)
+}
+
 const pesos = (n: number) => '$' + Math.round(n).toLocaleString('es-AR')
 const urlProducto = (p: string) => supabase.storage.from('tv').getPublicUrl(p).data.publicUrl
 
@@ -136,6 +183,7 @@ export function TV() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_estado' }, () => cargarEstado())
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tv_giros' }, () => cargarGiros())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_productos' }, () => cargarProductos())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_latido' }, p => { if (p.new && 'datos' in p.new) setLatido(p.new as Latido) })
       .subscribe()
     const t1 = setInterval(cargarLatido, 15000)
     const t2 = setInterval(() => setAhora(Date.now()), 1000)
@@ -350,11 +398,7 @@ export function TV() {
           <b> Chrome mostrador</b>. Desde iPhone no se puede encender (sí manejar todo lo demás).
           {castOk === false && <span className="text-red-400"> Este navegador no puede transmitir a la tele.</span>}
         </p>
-        <div className="mt-3 text-sm">
-          {pantallaViva
-            ? <span className="text-green-400">● La tele está mostrando Carril TV · {latido!.datos.audio}</span>
-            : <span className="text-slate-400">○ La tele no está mostrando Carril TV ahora.</span>}
-        </div>
+        <EstadoTele latido={latido} viva={!!pantallaViva} est={est} ahora={ahora} />
         <div className="mt-4 flex items-center gap-3">
           <button onClick={() => cambiar({ mudo: !est.mudo })} title={est.mudo ? 'Activar el sonido' : 'Silenciar'}
             className={`${btn} px-3 ${est.mudo ? 'bg-red-500/20 border-red-500/60 text-red-200' : 'bg-[#1c2d47] border-[#2e4466] text-slate-100 hover:bg-[#24385a]'}`}>

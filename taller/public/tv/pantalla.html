@@ -739,6 +739,14 @@ function latir() {
     productos: enProductos ? 'mostrando' : '' } });
 }
 setTimeout(latir, 5000); setInterval(latir, 30000);
+// Si el video o la radio cambian de estado (arranca, queda en negro, se corta), avisa enseguida al control
+// en vez de esperar al proximo latido (como mucho uno cada 5 s).
+var resumenAvisado = '', ultimoAvisoEstado = 0;
+setInterval(function () {
+  var resumen = estadoVideo.split(' ·')[0] + '|' + estadoAudio.split(':')[0];
+  if (resumen === resumenAvisado || Date.now() - ultimoAvisoEstado < 5000) return;
+  resumenAvisado = resumen; ultimoAvisoEstado = Date.now(); latir();
+}, 2000);
 </script>
 </body>
 </html>
