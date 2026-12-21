@@ -93,7 +93,10 @@ export function TV() {
   const [totalDatos, setTotalDatos] = useState<number | null>(null)
 
   const [castOk, setCastOk] = useState<boolean | null>(null)
-  const [, setConectado] = useState(false)  // si este navegador tiene la tele conectada
+  const [conectado, setConectado] = useState(false)  // si este navegador tiene la tele conectada (Cast)
+  const [volTele, setVolTele] = useState<number | null>(null)   // volumen real del Chromecast (también el video)
+  const [mudoTele, setMudoTele] = useState(false)
+  const [conectandoVol, setConectandoVol] = useState(false)
   const [volumenEdit, setVolumenEdit] = useState<number | null>(null)
   const tVolumen = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [encendiendo, setEncendiendo] = useState(false)
@@ -148,6 +151,7 @@ export function TV() {
       const revisar = () => {
         const s = sesionCast()
         setConectado(!!s)
+        if (s) { setVolTele(Math.round((s.getVolume?.() ?? 0) * 100)); setMudoTele(!!s.isMute?.()) }
       }
       ctx.addEventListener(window.cast.framework.CastContextEventType.SESSION_STATE_CHANGED, revisar)
       revisar()
@@ -215,6 +219,36 @@ export function TV() {
     }
     setEncendiendo(false)
   }
+  // Volumen REAL de la tele (el del Chromecast): es el único que baja el video de YouTube, que ignora
+  // cualquier volumen que le mande la pantalla. Necesita que este navegador se conecte a la tele por Cast.
+  // Conectarse NO reinicia la pantalla (la tele ya tiene la app abierta: se suma a esa); por las dudas, si la
+  // pantalla dejara de avisar, se la vuelve a mandar.
+  async function conectarVolumen() {
+    setMsgTele(''); setConectandoVol(true)
+    try {
+      if (!(await cargarCast())) throw new Error('Este navegador no puede conectarse a la tele. Usá Chrome en una PC o un celular Android.')
+      const desde = Date.now()
+      if (!sesionCast()) await window.cast.framework.CastContext.getInstance().requestSession()
+      const s = sesionCast()
+      if (!s) throw new Error('No se conectó con la tele')
+      setConectado(true)
+      setVolTele(Math.round((s.getVolume?.() ?? 0) * 100)); setMudoTele(!!s.isMute?.())
+      setTimeout(async () => {
+        const { data } = await supabase.from('tv_latido').select('t').eq('id', 1).single()
+        if (!data || Date.parse(data.t) < desde - 40000)
+          sesionCast()?.sendMessage(DASHCAST_NS, { url: `${location.origin}/tv/pantalla.html?tele=1`, force: true, reload: false, reload_time: 0 })
+      }, 15000)
+    } catch (e: any) {
+      const cod = typeof e === 'string' ? e : e?.code || e?.message || ''
+      setMsgTele(cod === 'cancel' ? 'No elegiste ninguna tele.' :
+        cod === 'receiver_unavailable' ? 'No encuentro la tele: fijate que estés en el wifi CarrilMotor y que la tele esté prendida.' :
+        'No se pudo conectar: ' + cod)
+    }
+    setConectandoVol(false)
+  }
+  function volumenTele(v: number) { setVolTele(v); sesionCast()?.setVolume?.(v / 100); if (mudoTele) { sesionCast()?.setMute?.(false); setMudoTele(false) } }
+  function silenciarTele() { const m = !mudoTele; setMudoTele(m); sesionCast()?.setMute?.(m) }
+
   // Volumen de la radio: lo aplica la pantalla misma, así se maneja desde cualquier equipo (también iPhone)
   function cambiarVolumen(v: number) {
     setVolumenEdit(v)
@@ -333,6 +367,29 @@ export function TV() {
           <span className="text-sm w-10 text-right">{est.mudo ? '0' : volumenEdit ?? est.volumen ?? 100}%</span>
         </div>
         <p className="text-xs text-slate-500 mt-1">Si al 100% sigue bajo, subí el volumen con el control remoto de la tele. El sonido de los videos de YouTube se maneja solo con el control remoto.</p>
+        {(conVideo || conectado) && (
+          <div className="mt-4 pt-4 border-t border-[#24385a]">
+            <div className="text-sm font-semibold text-slate-200 mb-2">Volumen de la tele {conVideo && <span className="font-normal text-slate-400">· es el que baja el video</span>}</div>
+            {conectado && volTele !== null ? (
+              <div className="flex items-center gap-3">
+                <button onClick={silenciarTele} title={mudoTele ? 'Activar el sonido' : 'Silenciar la tele'}
+                  className={`${btn} px-3 ${mudoTele ? 'bg-red-500/20 border-red-500/60 text-red-200' : 'bg-[#1c2d47] border-[#2e4466] text-slate-100 hover:bg-[#24385a]'}`}>
+                  {mudoTele ? <><VolumeX size={18} /> Silenciada</> : <><Volume2 size={18} /> Silenciar</>}
+                </button>
+                <input type="range" min={0} max={100} step={2} value={volTele}
+                  className={`flex-1 accent-orange-500 ${mudoTele ? 'opacity-40' : ''}`} onChange={e => volumenTele(+e.target.value)} />
+                <span className="text-sm w-10 text-right">{mudoTele ? '0' : volTele}%</span>
+              </div>
+            ) : (
+              <>
+                <button onClick={conectarVolumen} disabled={conectandoVol || castOk === false} className={`${btnNormal} w-full`}>
+                  <Volume2 size={16} /> {conectandoVol ? 'Conectando…' : 'Manejar el volumen de la tele'}
+                </button>
+                <p className="text-xs text-slate-500 mt-1">YouTube no hace caso a la barra de la radio. Esto se conecta a la tele (elegí <b>Chrome mostrador</b>) y maneja su volumen real, sin cortar lo que se está viendo. Solo desde Chrome en PC o Android, en el wifi del local.</p>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ---------- ruleta ---------- */}
