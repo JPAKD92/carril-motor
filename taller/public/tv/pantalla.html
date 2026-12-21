@@ -86,8 +86,9 @@
   /* Con video, el Chromecast viejo redibuja todo el marco cuando algo entra o sale con fundido encima de la
      capa del video: ahi el dato cambia de golpe y sin barrita. */
   .modo-video #dato { transition: none; }
-  /* con video la barrita va en su propia capa (will-change): prueba de que no haga parpadear el marco */
-  .modo-video #datoBarra { will-change: transform; height: .5vh; background: #ff7a00; }
+  /* Con video NO hay barrita: aunque vaya en su propia capa, en el Chromecast viejo termina haciendo
+     parpadear el marco al rato (probado 2026-12-21). */
+  .modo-video #datoBarra { display: none; }
 
   #barra { position: absolute; left: 5vw; right: 5vw; bottom: 5.5vh; display: flex; align-items: center;
     justify-content: space-between; font-size: 2vw; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
