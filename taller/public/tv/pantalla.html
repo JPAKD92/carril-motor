@@ -86,7 +86,8 @@
   /* Con video, el Chromecast viejo redibuja todo el marco cuando algo entra o sale con fundido encima de la
      capa del video: ahi el dato cambia de golpe y sin barrita. */
   .modo-video #dato { transition: none; }
-  .modo-video #datoBarra { display: none; }
+  /* con video la barrita va en su propia capa (will-change): prueba de que no haga parpadear el marco */
+  .modo-video #datoBarra { will-change: transform; height: .5vh; background: #ff7a00; }
 
   #barra { position: absolute; left: 5vw; right: 5vw; bottom: 5.5vh; display: flex; align-items: center;
     justify-content: space-between; font-size: 2vw; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
@@ -170,9 +171,14 @@
   .modo-video #mensaje { position: fixed; left: 20vw; width: 60vw; top: 76vh; max-width: none; white-space: normal;
     font-size: 2.4vw; padding: 1.2vh 1.4vw; text-align: center; }
 
-  .modo-video #dato { left: 20vw; width: 60vw; bottom: 3vh; padding: 1.2vh 1.4vw 1.4vh 1.6vw; }
-  .modo-video #datoTitulo { font-size: .95vw; }
-  .modo-video #datoTexto { font-size: 1.45vw; margin-top: .6vh; }
+  /* debajo del video hay de 76vh a 97vh: entra un texto de ~180 caracteres en 3 lineas */
+  .modo-video #dato { left: 20vw; width: 60vw; bottom: 3vh; padding: 1.4vh 1.6vw 1.8vh 1.8vw; }
+  .modo-video #datoTitulo { font-size: 1.15vw; }
+  .modo-video #datoTexto { font-size: 1.85vw; line-height: 1.28; margin-top: .7vh; }
+  /* si hay mensaje escrito, ocupa la franja de arriba: el dato vuelve al tamano chico */
+  .modo-video.con-mensaje #dato { padding: 1.2vh 1.4vw 1.4vh 1.6vw; }
+  .modo-video.con-mensaje #datoTitulo { font-size: .95vw; }
+  .modo-video.con-mensaje #datoTexto { font-size: 1.45vw; margin-top: .6vh; }
 
   #linea { position: absolute; left: 0; bottom: 0; width: 100%; height: .7vh; background: #ff7a00; }
 
@@ -349,6 +355,11 @@ function cargarDatos() {
   x.send();
 }
 cargarDatos();
+function reiniciarBarra(seg) {
+  var b = document.getElementById('datoBarra');
+  b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+  b.style.animationDuration = seg + 's';
+}
 function siguienteDato() {
   var caja = document.getElementById('dato');
   var noticias = externos.noticias || [];
@@ -373,13 +384,14 @@ function siguienteDato() {
   if (hayVideo() && caja.classList.contains('visible')) {
     document.getElementById('datoTitulo').innerHTML = titulo;
     document.getElementById('datoTexto').textContent = item;
+    reiniciarBarra(59);
     return;
   }
   caja.classList.remove('visible');
   setTimeout(function () {
     document.getElementById('datoTitulo').innerHTML = titulo;
     document.getElementById('datoTexto').textContent = item;
-    document.getElementById('datoBarra').style.animationDuration = (SEG_DATO - 0.8) + 's';
+    document.getElementById('datoBarra').style.animationDuration = (hayVideo() ? 59 : SEG_DATO - 0.8) + 's';
     void caja.offsetWidth;  // reinicia la barrita de avance
     caja.classList.add('visible');
   }, 800);
@@ -634,6 +646,7 @@ function aplicar(nuevo) {
   var clave = nuevo.musica + '|' + nuevo.fuente;  // poner/sacar video no corta la radio
   est = nuevo;
   document.getElementById('mensaje').textContent = nuevo.mensaje || '';
+  document.body.classList.toggle('con-mensaje', !!nuevo.mensaje);
   if (clave !== fuenteActual) { fuenteActual = clave; arrancarFuente(); }
   aplicarDolar(externos.dolar, nuevo.ver_dolar);
   aplicarVideo();
